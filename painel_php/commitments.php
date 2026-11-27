@@ -6,6 +6,8 @@ function initialiseCommitments(): void
     db()->exec("CREATE TABLE IF NOT EXISTS commitment_campaigns(id TEXT PRIMARY KEY,version INTEGER NOT NULL,body TEXT NOT NULL,deadline INTEGER NOT NULL,created_at TEXT NOT NULL,created_by TEXT NOT NULL,active INTEGER NOT NULL DEFAULT 1)");
     db()->exec("CREATE TABLE IF NOT EXISTS commitment_signers(id TEXT PRIMARY KEY,campaign_id TEXT NOT NULL,player_id INTEGER NOT NULL,player_name TEXT NOT NULL,token_hash TEXT,signature TEXT,signed_at TEXT,UNIQUE(campaign_id,player_id))");
     db()->exec('CREATE UNIQUE INDEX IF NOT EXISTS commitment_token ON commitment_signers(token_hash)');
+    $columns=array_column(db()->query('PRAGMA table_info(commitment_signers)')->fetchAll(),'name');
+    if (!in_array('response',$columns,true)) db()->exec("ALTER TABLE commitment_signers ADD COLUMN response TEXT CHECK(response IN ('yes','no'))");
     db()->exec("CREATE TRIGGER IF NOT EXISTS commitment_body_immutable BEFORE UPDATE OF id,version,body,deadline,created_at,created_by ON commitment_campaigns BEGIN SELECT RAISE(ABORT,'Carta preservada'); END");
     db()->exec("CREATE TRIGGER IF NOT EXISTS commitment_campaign_no_delete BEFORE DELETE ON commitment_campaigns BEGIN SELECT RAISE(ABORT,'Carta preservada'); END");
     db()->exec("CREATE TRIGGER IF NOT EXISTS commitment_signed_immutable BEFORE UPDATE ON commitment_signers WHEN OLD.signed_at IS NOT NULL BEGIN SELECT RAISE(ABORT,'Assinatura preservada'); END");
@@ -13,7 +15,16 @@ function initialiseCommitments(): void
 }
 function commitmentDefaultText(): string
 {
-    return "Confirmo minha intenção e meu compromisso de disputar o segundo turno da Copa Lago de Pedra, colaborando com o agendamento e a realização das minhas partidas e respeitando os demais participantes.\n\nCaso surja uma situação de força maior que impeça minha continuidade, comprometo-me a comunicar a organização assim que possível, para que o caso seja analisado.\n\nAssumo este compromisso em respeito à amizade, à confiança e ao esforço de todos na realização do campeonato.";
+    return 'Você se compromete a jogar a Copa Lago de Pedra até o final do campeonato?';
+}
+function commitmentRespond(array $grant,string $response): void
+{
+    auditedTransaction(static function() use($grant,$response): void {
+        $r=commitmentCheck($grant);
+        if (!in_array($response,['yes','no'],true)) throw new InvalidArgumentException('Escolha Sim ou Não antes de confirmar.');
+        db()->prepare('UPDATE commitment_signers SET response=?,signed_at=? WHERE id=?')->execute([$response,gmdate('c'),$r['id']]);
+        auditRecord('Compromisso respondido','Carta '.$r['campaign_id'],[],['nome'=>$r['player_name'],'versao'=>$r['version'],'status'=>$response==='yes'?'Confirmou':'Não poderá continuar'],'Link individual','Portador do link de '.$r['player_name']);
+    });
 }
 function commitmentAdmin(): void
 {

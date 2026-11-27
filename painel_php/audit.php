@@ -196,7 +196,12 @@ function restoreAuditedBackup(string $source, string $safety): void
             $pdo->exec("UPDATE main.match_confirmations SET status='cancelled' WHERE status='pending'");
             // Keep signed letters and import missing historical records; never revive links.
             if (in_array('commitment_campaigns',$tables,true)) $pdo->exec('INSERT OR IGNORE INTO main.commitment_campaigns SELECT * FROM restoration.commitment_campaigns');
-            if (in_array('commitment_signers',$tables,true)) $pdo->exec('INSERT OR IGNORE INTO main.commitment_signers SELECT * FROM restoration.commitment_signers');
+            if (in_array('commitment_signers',$tables,true)) {
+                $cols=array_column($pdo->query('PRAGMA restoration.table_info(commitment_signers)')->fetchAll(),'name');
+                $fields='id,campaign_id,player_id,player_name,token_hash,signature,signed_at';
+                if(in_array('response',$cols,true)) $fields.=',response';
+                $pdo->exec('INSERT OR IGNORE INTO main.commitment_signers ('.$fields.') SELECT '.$fields.' FROM restoration.commitment_signers');
+            }
             $pdo->exec('UPDATE main.commitment_signers SET token_hash=NULL WHERE signed_at IS NULL');
             $pdo->exec('UPDATE main.commitment_campaigns SET active=0');
             if (in_array('withdrawal_operations',$tables,true)) $pdo->exec('INSERT OR IGNORE INTO main.withdrawal_operations SELECT * FROM restoration.withdrawal_operations');

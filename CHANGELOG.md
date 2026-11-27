@@ -1,3 +1,8 @@
+# 1.88 — 27/11/2026
+
+- Compromisso simplificado: escolha Sim ou Não e confirme, sem desenhar assinatura. Painel distingue confirmações, recusas e pendências, com registro imprimível.
+- Preservados os documentos já assinados e o texto das coletas antigas; restauração compatível com backups anteriores. Nenhuma resposta altera resultados ou registra abandono automaticamente.
+
 # Histórico de versões
 
 ## 1.87 - 27/11/2026

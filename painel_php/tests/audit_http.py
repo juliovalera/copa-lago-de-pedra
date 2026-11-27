@@ -60,12 +60,12 @@ with tempfile.TemporaryDirectory(prefix='copa-audit-http-') as directory:
             try: get(guest,'admin.php'); break
             except URLError: time.sleep(.1)
         status,login_html,_=get(guest,'admin.php')
-        assert 'Voltar à área pública' in login_html and 'Versão 1.87' in login_html
+        assert 'Voltar à área pública' in login_html and 'Versão 1.88' in login_html
         assert login_html.count('id="login"')==1
         status,guide_html,_=get(guest,'guia.php')
-        assert status==200 and '<svg' in guide_html and 'Versão 1.87' in guide_html
+        assert status==200 and '<svg' in guide_html and 'Versão 1.88' in guide_html
         status,public_html,_=get(guest,'index.php')
-        assert status==200 and 'href="guia.php"' in public_html and 'Versão 1.87' in public_html
+        assert status==200 and 'href="guia.php"' in public_html and 'Versão 1.88' in public_html
         assert 'id="public-refresh"' in public_html and 'id="public-refresh"' not in login_html
         with guest.open(base+'data.php?format=json') as response:
             assert 'no-store' in response.headers['Cache-Control']
@@ -82,7 +82,7 @@ with tempfile.TemporaryDirectory(prefix='copa-audit-http-') as directory:
         login_html = credits_preview(login_html)
         (ROOT/'previews/guia.html').write_text(guide_html.replace('href="guia.css?', 'href="../painel_php/public/guia.css?'),encoding='utf-8')
         (ROOT/'previews/login.html').write_text(login_html.replace('href="admin.css?', 'href="../painel_php/public/admin.css?'),encoding='utf-8')
-        print('OK: retorno publico, guia sem login e versao 1.87 consistente')
+        print('OK: retorno publico, guia sem login e versao 1.88 consistente')
         status,html,url=get(guest,'auditoria.php')
         assert url.endswith('admin.php') and 'Histórico de ações' not in html
         athlete=client();get(athlete,'admin.php',{'login':'Atleta','password':'test-only'})
@@ -963,16 +963,17 @@ with tempfile.TemporaryDirectory(prefix='copa-audit-http-') as directory:
         assert status==200 and '?t=' not in url and '&lt;Teste&gt;' in page
         signcsrf=csrf(page)
         signature=json.dumps([[[10+i*30,20+i*10] for i in range(10)]])
-        for values in [{'csrf':'bad','signature':signature,'consent':'1'},{'csrf':signcsrf,'signature':signature},{'csrf':signcsrf,'signature':'[]','consent':'1'}]:
+        for values in [{'csrf':'bad','response':'yes'},{'csrf':signcsrf},{'csrf':signcsrf,'response':'invalid'}]:
             get(signer,'assinar-compromisso.php?id='+sid,values)
             assert db.execute('SELECT signed_at FROM commitment_signers WHERE id=?',(sid,)).fetchone()[0] is None
-        status,page,_=get(signer,'assinar-compromisso.php?id='+sid,{'csrf':signcsrf,'signature':signature,'consent':'1'})
-        assert status==200 and 'registrado' in page
+        status,page,_=get(signer,'assinar-compromisso.php?id='+sid,{'csrf':signcsrf,'response':'yes'})
+        assert status==200 and 'registrada' in page
         assert get(client(),'assinar-compromisso.php?t='+token)[0]==403
         assert get(athlete,'carta-compromisso.php?id='+sid)[0]==403
         assert get(guest,'carta-compromisso.php?id='+sid)[2].endswith('admin.php')
         document=get(admin,'carta-compromisso.php?id='+sid)[1]
-        assert '<svg' in document and '&lt;Teste&gt;' in document
+        assert 'Sim, comprometo-me.' in document and '&lt;Teste&gt;' in document and '<svg' not in document
+        assert db.execute('SELECT response,signature FROM commitment_signers WHERE id=?',(sid,)).fetchone()==('yes',None)
         def commitment_preview(html):
             html=html.replace('href="admin.css"','href="../painel_php/public/admin.css"').replace('href="digital.css"','href="../painel_php/public/digital.css"').replace('href="commitments.css','href="../painel_php/public/commitments.css').replace('src="confirmations.js"','src="../painel_php/public/confirmations.js"')
             return re.sub(r'src="asset.php\?file=([^"&]+)"',r'src="../site/\1"',html)
@@ -987,10 +988,34 @@ with tempfile.TemporaryDirectory(prefix='copa-audit-http-') as directory:
             db.execute("UPDATE commitment_signers SET signature='[]' WHERE id=?",(sid,));raise AssertionError('mutable signature')
         except sqlite3.IntegrityError: db.rollback()
         # Audit failure must roll back a valid signature.
-        db.execute("CREATE TRIGGER fail_commitment BEFORE INSERT ON audit_log WHEN NEW.action='Compromisso assinado' BEGIN SELECT RAISE(ABORT,'test'); END");db.commit()
-        get(pending,'assinar-compromisso.php?id='+signers[1][0],{'csrf':csrf(pending_page),'signature':signature,'consent':'1'})
+        db.execute("CREATE TRIGGER fail_commitment BEFORE INSERT ON audit_log WHEN NEW.action='Compromisso respondido' BEGIN SELECT RAISE(ABORT,'test'); END");db.commit()
+        get(pending,'assinar-compromisso.php?id='+signers[1][0],{'csrf':csrf(pending_page),'response':'no'})
         assert db.execute('SELECT signed_at FROM commitment_signers WHERE id=?',signers[1]).fetchone()[0] is None
         db.execute('DROP TRIGGER fail_commitment');db.commit()
+        get(pending,'assinar-compromisso.php?id='+signers[1][0],{'csrf':csrf(pending_page),'response':'no'})
+        assert db.execute('SELECT response FROM commitment_signers WHERE id=?',signers[1]).fetchone()[0]=='no'
+        assert 'continuar' in get(admin,'carta-compromisso.php?id='+signers[1][0])[1]
+        assert db.execute('SELECT COUNT(*) FROM withdrawn_players').fetchone()[0]==0
+        assert get(client(),'assinar-compromisso.php?t='+t2)[0]==403
+        legacy=signers[2][0]
+        db.execute('UPDATE commitment_signers SET signature=?,signed_at=? WHERE id=?',(signature,'2026-11-01T12:00:00Z',legacy));db.commit()
+        legacy_document=get(admin,'carta-compromisso.php?id='+legacy)[1]
+        assert '<svg' in legacy_document
+        # Old-schema backup must import missing historical signatures after migration.
+        old_backup='copa-lago-de-pedra-20990101-020202.sqlite'
+        db.execute('VACUUM INTO ?', (str(app/'backups'/old_backup),))
+        with sqlite3.connect(app/'backups'/old_backup) as old_db:
+            old_db.execute('ALTER TABLE commitment_signers DROP COLUMN response')
+            old_db.execute("INSERT INTO commitment_signers(id,campaign_id,player_id,player_name,signature,signed_at) VALUES ('legacy-import','old-import',999,'Historical fixture',?,'2026-11-01T12:00:00Z')",(signature,))
+            old_db.execute("INSERT INTO commitment_campaigns VALUES ('old-import',98,'Historical text',1,'2026-11-01','Test',0)")
+        old_db.close()
+        time.sleep(1.05)
+        backup_form=get(admin,'backup.php')[1]
+        get(admin,'backup.php',{'csrf':csrf(backup_form),'action':'restore','backup_name':old_backup})
+        assert '<svg' in get(admin,'carta-compromisso.php?id=legacy-import')[1]
+        assert get(admin,'carta-compromisso.php?id='+legacy)[1]==legacy_document
+        assert db.execute('SELECT response FROM commitment_signers WHERE id=?',signers[1]).fetchone()[0]=='no'
+
         form=get(admin,'compromissos.php')[1]
         get(admin,'compromissos.php',{'csrf':csrf(form),'action':'create','body':'Nova carta ficticia','deadline':'2099-02-01T23:59','reviewed':'1'})
         assert get(client(),'assinar-compromisso.php?t='+t2)[0]==403

@@ -55,17 +55,14 @@ try:
                 assert js("document.documentElement.scrollWidth<=innerWidth"),(name,width)
             if name=='sign':
                 call('Emulation.setDeviceMetricsOverride',dict(width=390,height=900,deviceScaleFactor=1,mobile=True))
-                js("document.querySelector('canvas').scrollIntoView({block:'center'})")
-                rect=js("(()=>{const r=document.querySelector('canvas').getBoundingClientRect();return {x:r.x,y:r.y}})()")
-                call('Input.dispatchMouseEvent',dict(type='mousePressed',x=rect['x']+10,y=rect['y']+20,button='left',clickCount=1))
-                for i in range(1,12):call('Input.dispatchMouseEvent',dict(type='mouseMoved',x=rect['x']+10+i*10,y=rect['y']+20+i*3,button='left',buttons=1))
-                call('Input.dispatchMouseEvent',dict(type='mouseReleased',x=rect['x']+120,y=rect['y']+53,button='left',clickCount=1))
-                assert js("JSON.parse(document.querySelector('[name=signature]').value)[0].length>=8")
-                js("document.querySelector('[data-clear-signature]').click()")
-                assert js("document.querySelector('[name=signature]').value==='[]'")
+                assert js("document.querySelectorAll('[name=response]').length===2 && !document.querySelector('canvas')")
+                assert js("!document.querySelector('form').checkValidity()")
+                js("document.querySelector('[value=yes]').click()")
+                assert js("document.querySelector('form').checkValidity() && document.querySelector('[value=yes]').checked")
+                js("document.querySelector('[value=no]').click()")
+                assert js("!document.querySelector('[value=yes]').checked && document.querySelector('[value=no]').checked")
                 (ROOT/'previews/commitment-mobile.png').write_bytes(base64.b64decode(call('Page.captureScreenshot')['data']))
             if name=='document':
-                js(r"document.querySelector('.commitment-body').textContent='Confirmo minha inten\u00e7\u00e3o e meu compromisso de disputar o segundo turno da Copa Lago de Pedra, colaborando com o agendamento e a realiza\u00e7\u00e3o das minhas partidas e respeitando os demais participantes.\n\nCaso surja uma situa\u00e7\u00e3o de for\u00e7a maior que impe\u00e7a minha continuidade, comprometo-me a comunicar a organiza\u00e7\u00e3o assim que poss\u00edvel, para que o caso seja analisado.\n\nAssumo este compromisso em respeito \u00e0 amizade, \u00e0 confian\u00e7a e ao esfor\u00e7o de todos na realiza\u00e7\u00e3o do campeonato.'")
                 result=call('Page.printToPDF',dict(printBackground=True,preferCSSPageSize=True))
                 raw=base64.b64decode(result['data']);(ROOT/'previews/commitment.pdf').write_bytes(raw)
                 with fitz.open(stream=raw,filetype='pdf') as pdf:
@@ -73,6 +70,6 @@ try:
                     text=pdf[0].get_text();assert 'segundo turno' in text and 'Registro' in text and 'Salvar' not in text
                     assert len(pdf[0].get_images())==2
                     pdf[0].get_pixmap(matrix=fitz.Matrix(1.2,1.2)).save(str(ROOT/'previews/commitment-print.png'))
-        print('OK: commitment desktop/mobile, signature capture/clear and private A4 printable letter with logos')
+        print('OK: commitment desktop/mobile, exclusive yes/no choice and required validation and private A4 printable letter with logos')
 finally:
     process.terminate();process.wait(timeout=10);server.shutdown()
