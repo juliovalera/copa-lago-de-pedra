@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
-// Centésimos inteiros: a próxima implementação usa 190 (versão 1.90).
-const COPA_VERSION_NUMBER = 189;
+// Centésimos inteiros: a próxima implementação usa 191 (versão 1.91).
+const COPA_VERSION_NUMBER = 190;
 function copaVersion(): string { return number_format(COPA_VERSION_NUMBER / 100, 2, '.', ''); }
 function copaVersionButton(): string
 {

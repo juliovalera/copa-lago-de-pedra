@@ -1,3 +1,8 @@
+# 1.90 — 27/11/2026
+
+- Aviso por e-mail a cada resposta ao compromisso, para administradores ativos e organização, com nome completo, Sim/Não, data, horário e link para o painel. Endereços repetidos recebem um único aviso.
+- Resposta preservada em caso de falha de envio; acompanhamento e reenvio pelo administrador principal na Auditoria. Sem envio retroativo nem tarefas agendadas.
+
 # 1.89 — 27/11/2026
 
 - Coleta de compromisso com nome completo conferido e editável pela administração antes de gerar ou substituir o link. Sugestão pela conta vinculada, sem alterar apelidos na classificação.

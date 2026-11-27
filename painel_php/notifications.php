@@ -36,6 +36,16 @@ function initialiseNotifications(): void
 
 function queuePlayerNotification(string $eventId, string $action, string $source, array $after = [], string $target = '', array $before = []): void
 {
+    if ($action === 'Compromisso respondido') {
+        $recipients=db()->query("SELECT email FROM users WHERE role='admin' AND is_active=1")->fetchAll(PDO::FETCH_COLUMN);
+        $recipients[]=organizerNotificationEmail();
+        foreach (array_unique(array_map(static fn($email)=>strtolower(trim((string)$email)), $recipients)) as $email) {
+            if (!filter_var($email,FILTER_VALIDATE_EMAIL)) continue;
+            db()->prepare("INSERT OR IGNORE INTO email_notifications(event_id,recipient,audience) VALUES (?,?,'commitment')")->execute([$eventId,$email]);
+            $GLOBALS['copaNotificationEvents'][]=$eventId;
+        }
+        return;
+    }
     $accountRecipients = [];
     if (in_array($action, ['Dados de usuário alterados','Senha definida e conta ativada'], true) && preg_match('/^Usuário ([0-9]+)$/u', $target, $match)) {
         $query=db()->prepare('SELECT email FROM users WHERE id=?');
@@ -109,7 +119,7 @@ function sendPlayerNotification(string $id): void
             $query = db()->prepare('SELECT a.*, n.recipient, n.audience FROM audit_log a JOIN email_notifications n ON n.event_id=a.event_id WHERE a.event_id=? AND n.recipient=?');
             $query->execute([$id, $recipient]); $event = $query->fetch();
             if (!function_exists('smtpSend')) require_once __DIR__ . '/mailer.php';
-            smtpSend($recipient, '[Copa Lago de Pedra] ' . $event['action'], match ($event['audience']) { 'withdrawal' => withdrawalNotificationText($event), 'account' => accountNotificationText($event), 'player' => matchNotificationText($event), default => notificationText($event) });
+            smtpSend($recipient, '[Copa Lago de Pedra] ' . $event['action'], match ($event['audience']) { 'commitment' => commitmentNotificationText($event), 'withdrawal' => withdrawalNotificationText($event), 'account' => accountNotificationText($event), 'player' => matchNotificationText($event), default => notificationText($event) });
             db()->prepare("UPDATE email_notifications SET status='sent', sent_at=? WHERE event_id=? AND recipient=?")->execute([gmdate('c'), $id, $recipient]);
         } catch (Throwable $exception) {
             try { db()->prepare("UPDATE email_notifications SET status='failed' WHERE event_id=? AND recipient=? AND status='sending'")->execute([$id, $recipient]); }
@@ -123,6 +133,20 @@ function dispatchPlayerNotifications(): void
     $events = $GLOBALS['copaNotificationEvents'] ?? [];
     $GLOBALS['copaNotificationEvents'] = [];
     foreach (array_unique($events) as $id) sendPlayerNotification($id);
+}
+
+function commitmentNotificationText(array $event): string
+{
+    $data=json_decode($event['after_json'],true) ?: [];
+    $answer=($data['status']??'')==='Confirmou'?'Sim, comprometo-me.':'Não poderei continuar.';
+    $url=rtrim((string)(config()['base_url']??''),'/').'/compromissos.php';
+    if (preg_match('/^Carta ([a-f0-9]{32})$/D',$event['target'],$match)) $url.='?id='.$match[1];
+    return "Olá! Uma resposta ao compromisso da Copa Lago de Pedra foi registrada.\n\n"
+        .'Participante: '.($data['nome']??'')."\nResposta: ".$answer
+        ."\nData e horário: ".date('d/m/Y H:i:s',strtotime($event['occurred_at'])).' ('.config()['timezone'].')'
+        ."\nCarta versão: ".($data['versao']??'')
+        ."\n\nConsulte a coleta no painel (acesso administrativo): ".$url
+        ."\n\nEsta resposta não altera resultados ou registra abandono automaticamente.\nReferência: ".$event['event_id'];
 }
 
 function matchNotificationText(array $event): string

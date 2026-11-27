@@ -60,12 +60,12 @@ with tempfile.TemporaryDirectory(prefix='copa-audit-http-') as directory:
             try: get(guest,'admin.php'); break
             except URLError: time.sleep(.1)
         status,login_html,_=get(guest,'admin.php')
-        assert 'Voltar à área pública' in login_html and 'Versão 1.89' in login_html
+        assert 'Voltar à área pública' in login_html and 'Versão 1.90' in login_html
         assert login_html.count('id="login"')==1
         status,guide_html,_=get(guest,'guia.php')
-        assert status==200 and '<svg' in guide_html and 'Versão 1.89' in guide_html
+        assert status==200 and '<svg' in guide_html and 'Versão 1.90' in guide_html
         status,public_html,_=get(guest,'index.php')
-        assert status==200 and 'href="guia.php"' in public_html and 'Versão 1.89' in public_html
+        assert status==200 and 'href="guia.php"' in public_html and 'Versão 1.90' in public_html
         assert 'id="public-refresh"' in public_html and 'id="public-refresh"' not in login_html
         with guest.open(base+'data.php?format=json') as response:
             assert 'no-store' in response.headers['Cache-Control']
@@ -82,7 +82,7 @@ with tempfile.TemporaryDirectory(prefix='copa-audit-http-') as directory:
         login_html = credits_preview(login_html)
         (ROOT/'previews/guia.html').write_text(guide_html.replace('href="guia.css?', 'href="../painel_php/public/guia.css?'),encoding='utf-8')
         (ROOT/'previews/login.html').write_text(login_html.replace('href="admin.css?', 'href="../painel_php/public/admin.css?'),encoding='utf-8')
-        print('OK: retorno publico, guia sem login e versao 1.89 consistente')
+        print('OK: retorno publico, guia sem login e versao 1.90 consistente')
         status,html,url=get(guest,'auditoria.php')
         assert url.endswith('admin.php') and 'Histórico de ações' not in html
         athlete=client();get(athlete,'admin.php',{'login':'Atleta','password':'test-only'})
@@ -966,6 +966,19 @@ with tempfile.TemporaryDirectory(prefix='copa-audit-http-') as directory:
         db.execute("INSERT INTO users(name,username,email,player_id,created_at,role) VALUES ('Outro Nome Ficticio','commitment-other','other-name@example.invalid',11,'2026-01-01','player')")
         db.commit()
         assert name_field(get(admin,'compromissos.php')[1],signers[10][0])==''
+        # SMTP spy is local only; inactive/non-admin/invalid contacts must not receive.
+        for username,email,role,active in [('mail-admin','mail-admin@example.invalid','admin',1),('mail-duplicate','ORGANIZER@example.invalid','admin',1),('mail-inactive','inactive@example.invalid','admin',0),('mail-player','player@example.invalid','player',1),('mail-invalid','invalid-email','admin',1)]:
+            db.execute("INSERT INTO users(name,username,email,role,is_active,created_at) VALUES (?,?,?,?,?,'2026-01-01')",('Mail Fixture',username,email,role,active))
+        db.commit()
+        mail_spy="""<?php function smtpSend($to,$subject,$body): void {
+            file_put_contents(__DIR__.'/commitment-mail.jsonl',json_encode([$to,$subject,$body,db()->inTransaction()])."\\n",FILE_APPEND);
+            if(file_exists(__DIR__.'/fail-commitment-mail') && $to==='organizer@example.invalid') throw new RuntimeException('fixture SMTP failure');
+        }"""
+        (app/'mailer.php').write_text(mail_spy,encoding='utf-8')
+        def commitment_mails():
+            log=app/'commitment-mail.jsonl'
+            return [json.loads(line) for line in log.read_text(encoding='utf-8').splitlines()] if log.exists() else []
+        expected_recipients={e.strip().lower() for (e,) in db.execute("SELECT email FROM users WHERE role='admin' AND is_active=1") if '@' in e}|{'organizer@example.invalid'}
         accounts_before=db.execute('SELECT * FROM users ORDER BY id').fetchall()
         players_before=db.execute('SELECT * FROM players ORDER BY id').fetchall()
         for invalid in ['', '  ', 'X', 'X'*101, 'Nome\nInvalido']:
@@ -995,8 +1008,17 @@ with tempfile.TemporaryDirectory(prefix='copa-audit-http-') as directory:
         for values in [{'csrf':'bad','response':'yes'},{'csrf':signcsrf},{'csrf':signcsrf,'response':'invalid'}]:
             get(signer,'assinar-compromisso.php?id='+sid,values)
             assert db.execute('SELECT signed_at FROM commitment_signers WHERE id=?',(sid,)).fetchone()[0] is None
+        assert commitment_mails()==[]
         status,page,_=get(signer,'assinar-compromisso.php?id='+sid,{'csrf':signcsrf,'response':'yes'})
         assert status==200 and 'registrada' in page
+        yes_mails=commitment_mails()
+        assert {m[0] for m in yes_mails}==expected_recipients and len(yes_mails)==len(expected_recipients)
+        assert all('Carlos Augusto Corrigido' in m[2] and 'Sim, comprometo-me.' in m[2] and 'compromissos.php?id='+campaign in m[2] and 'America/Sao_Paulo' in m[2] and 'Carta vers' in m[2] and not m[3] and token not in m[2] for m in yes_mails)
+        yes_event=db.execute("SELECT event_id FROM audit_log WHERE action='Compromisso respondido' ORDER BY rowid DESC LIMIT 1").fetchone()[0]
+        assert db.execute("SELECT COUNT(*) FROM email_notifications WHERE event_id=? AND status='sent'",(yes_event,)).fetchone()[0]==len(expected_recipients)
+        get(signer,'assinar-compromisso.php?id='+sid,{'csrf':signcsrf,'response':'yes'})
+        assert commitment_mails()==yes_mails
+
         assert get(client(),'assinar-compromisso.php?t='+token)[0]==403
         assert get(athlete,'carta-compromisso.php?id='+sid)[0]==403
         assert get(guest,'carta-compromisso.php?id='+sid)[2].endswith('admin.php')
@@ -1028,8 +1050,29 @@ with tempfile.TemporaryDirectory(prefix='copa-audit-http-') as directory:
         get(pending,'assinar-compromisso.php?id='+signers[1][0],{'csrf':csrf(pending_page),'response':'no'})
         assert db.execute('SELECT signed_at FROM commitment_signers WHERE id=?',signers[1]).fetchone()[0] is None
         db.execute('DROP TRIGGER fail_commitment');db.commit()
+        assert commitment_mails()==yes_mails
+        (app/'fail-commitment-mail').write_text('fail',encoding='utf-8')
         get(pending,'assinar-compromisso.php?id='+signers[1][0],{'csrf':csrf(pending_page),'response':'no'})
         assert db.execute('SELECT response FROM commitment_signers WHERE id=?',signers[1]).fetchone()[0]=='no'
+        no_event=db.execute("SELECT event_id FROM audit_log WHERE action='Compromisso respondido' ORDER BY rowid DESC LIMIT 1").fetchone()[0]
+        notices=db.execute('SELECT recipient,status FROM email_notifications WHERE event_id=?',(no_event,)).fetchall()
+        assert dict(notices)['organizer@example.invalid']=='failed'
+        assert all(status=='sent' for recipient,status in notices if recipient!='organizer@example.invalid')
+        attempts=commitment_mails()
+        assert len(attempts)==2*len(expected_recipients)
+        assert all('poderei continuar' in m[2] and not m[3] and t2 not in m[2] for m in attempts[len(yes_mails):])
+        audit_page=get(admin,'auditoria.php')[1]
+        assert 'Compromisso' in audit_page and 'organizer@example.invalid' in audit_page
+        get(admin,'auditoria.php',{'csrf':'bad','notification':no_event})
+        assert get(athlete,'auditoria.php',{'csrf':csrf(audit_page),'notification':no_event})[0]==403
+        assert commitment_mails()==attempts
+        (app/'fail-commitment-mail').unlink()
+        get(admin,'auditoria.php',{'csrf':csrf(audit_page),'notification':no_event})
+        assert len(commitment_mails())==len(attempts)+1 and commitment_mails()[-1][0]=='organizer@example.invalid'
+        assert db.execute("SELECT COUNT(*) FROM email_notifications WHERE event_id=? AND status='sent'",(no_event,)).fetchone()[0]==len(expected_recipients)
+        get(admin,'auditoria.php',{'csrf':csrf(audit_page),'notification':no_event})
+        assert len(commitment_mails())==len(attempts)+1
+
         assert 'continuar' in get(admin,'carta-compromisso.php?id='+signers[1][0])[1]
         assert db.execute('SELECT COUNT(*) FROM withdrawn_players').fetchone()[0]==0
         assert get(client(),'assinar-compromisso.php?t='+t2)[0]==403
@@ -1068,6 +1111,8 @@ with tempfile.TemporaryDirectory(prefix='copa-audit-http-') as directory:
         assert get(client(),'assinar-compromisso.php?t='+expired_token)[0]==403
         latest=db.execute('SELECT id FROM commitment_signers WHERE campaign_id=(SELECT id FROM commitment_campaigns WHERE deadline>1 ORDER BY version DESC LIMIT 1) LIMIT 1').fetchone()[0]
         latest_token=letter_link(latest)
+        # Safety backup filenames have one-second precision between sequential restores.
+        time.sleep(1.05)
         backup_form=get(admin,'backup.php')[1]
         get(admin,'backup.php',{'csrf':csrf(backup_form),'action':'restore','backup_name':full_name})
         assert get(client(),'assinar-compromisso.php?t='+latest_token)[0]==403
