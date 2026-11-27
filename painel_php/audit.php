@@ -23,7 +23,7 @@ function auditActor(): string
 function auditRecord(string $action, string $target, array $before = [], array $after = [], string $source = 'Painel', ?string $actor = null): void
 {
     // Somente campos explicitamente permitidos: nunca senhas, tokens ou configurações.
-    $allowed = array_flip(['justificativa','login_informado','ip','tela','bloqueado_ate','nivel','placar_a','placar_b','data','jogador_a','jogador_b','nome','login','email','jogador_id','ativo','senha_definida','link_id','gerado_por','arquivo','seguranca','status']);
+    $allowed = array_flip(['versao','prazo','participantes','justificativa','login_informado','ip','tela','bloqueado_ate','nivel','placar_a','placar_b','data','jogador_a','jogador_b','nome','login','email','jogador_id','ativo','senha_definida','link_id','gerado_por','arquivo','seguranca','status']);
     $encode = static fn(array $data): string => json_encode(array_intersect_key($data, $allowed), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
     $eventId = bin2hex(random_bytes(16));
     db()->prepare('INSERT INTO audit_log VALUES (?, ?, ?, ?, ?, ?, ?, ?)')->execute([
@@ -172,6 +172,8 @@ function restoreAuditedBackup(string $source, string $safety): void
     initialiseComplaints();
     require_once __DIR__.'/confirmations.php';
     initialiseConfirmations();
+    require_once __DIR__.'/commitments.php';
+    initialiseCommitments();
     require_once __DIR__.'/attachments.php';
     initialiseAttachments();
     attachmentRestoreFiles($source);
@@ -192,6 +194,11 @@ function restoreAuditedBackup(string $source, string $safety): void
             if (in_array('match_confirmations',$tables,true)) $pdo->exec('INSERT OR IGNORE INTO main.match_confirmations SELECT * FROM restoration.match_confirmations');
             // Restoring must not reactivate signed grants from an older game state.
             $pdo->exec("UPDATE main.match_confirmations SET status='cancelled' WHERE status='pending'");
+            // Keep signed letters and import missing historical records; never revive links.
+            if (in_array('commitment_campaigns',$tables,true)) $pdo->exec('INSERT OR IGNORE INTO main.commitment_campaigns SELECT * FROM restoration.commitment_campaigns');
+            if (in_array('commitment_signers',$tables,true)) $pdo->exec('INSERT OR IGNORE INTO main.commitment_signers SELECT * FROM restoration.commitment_signers');
+            $pdo->exec('UPDATE main.commitment_signers SET token_hash=NULL WHERE signed_at IS NULL');
+            $pdo->exec('UPDATE main.commitment_campaigns SET active=0');
             if (in_array('withdrawal_operations',$tables,true)) $pdo->exec('INSERT OR IGNORE INTO main.withdrawal_operations SELECT * FROM restoration.withdrawal_operations');
             $pdo->exec('DELETE FROM main.withdrawn_players');
             foreach (['user_invites','referee_links','users','games','players'] as $table) $pdo->exec('DELETE FROM main.' . $table);

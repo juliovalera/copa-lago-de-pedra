@@ -27,7 +27,7 @@ with tempfile.TemporaryDirectory(prefix='copa-audit-http-') as directory:
     shutil.copytree(ROOT/'site', root/'site')
     app = root/'painel_php'
     (app/'public').mkdir(parents=True)
-    for name in ('withdrawals.php','attachments.php','confirmations.php','complaints.php', 'documents.php', 'export_ui.php', 'spreadsheet.php', 'digital_sheet.php', 'db.php', 'audit.php', 'version.php', 'notifications.php', 'login_security.php'):
+    for name in ('withdrawals.php','attachments.php','confirmations.php','commitments.php','complaints.php', 'documents.php', 'export_ui.php', 'spreadsheet.php', 'digital_sheet.php', 'db.php', 'audit.php', 'version.php', 'notifications.php', 'login_security.php'):
         shutil.copyfile(ROOT/'painel_php'/name, app/name)
     for path in (ROOT/'painel_php/public').glob('*'):
         if path.is_file(): shutil.copyfile(path, app/'public'/path.name)
@@ -60,12 +60,12 @@ with tempfile.TemporaryDirectory(prefix='copa-audit-http-') as directory:
             try: get(guest,'admin.php'); break
             except URLError: time.sleep(.1)
         status,login_html,_=get(guest,'admin.php')
-        assert 'Voltar à área pública' in login_html and 'Versão 1.86' in login_html
+        assert 'Voltar à área pública' in login_html and 'Versão 1.87' in login_html
         assert login_html.count('id="login"')==1
         status,guide_html,_=get(guest,'guia.php')
-        assert status==200 and '<svg' in guide_html and 'Versão 1.86' in guide_html
+        assert status==200 and '<svg' in guide_html and 'Versão 1.87' in guide_html
         status,public_html,_=get(guest,'index.php')
-        assert status==200 and 'href="guia.php"' in public_html and 'Versão 1.86' in public_html
+        assert status==200 and 'href="guia.php"' in public_html and 'Versão 1.87' in public_html
         assert 'id="public-refresh"' in public_html and 'id="public-refresh"' not in login_html
         with guest.open(base+'data.php?format=json') as response:
             assert 'no-store' in response.headers['Cache-Control']
@@ -82,7 +82,7 @@ with tempfile.TemporaryDirectory(prefix='copa-audit-http-') as directory:
         login_html = credits_preview(login_html)
         (ROOT/'previews/guia.html').write_text(guide_html.replace('href="guia.css?', 'href="../painel_php/public/guia.css?'),encoding='utf-8')
         (ROOT/'previews/login.html').write_text(login_html.replace('href="admin.css?', 'href="../painel_php/public/admin.css?'),encoding='utf-8')
-        print('OK: retorno publico, guia sem login e versao 1.86 consistente')
+        print('OK: retorno publico, guia sem login e versao 1.87 consistente')
         status,html,url=get(guest,'auditoria.php')
         assert url.endswith('admin.php') and 'Histórico de ações' not in html
         athlete=client();get(athlete,'admin.php',{'login':'Atleta','password':'test-only'})
@@ -934,6 +934,84 @@ with tempfile.TemporaryDirectory(prefix='copa-audit-http-') as directory:
         assert json.loads(get(admin,'desistencias.php?id='+opid+'&format=pdf')[1])==payload
         assert len(json.loads(get(guest,'data.php?format=json')[1])['data']['games'])==650
         print('OK: withdrawal preview/confirm, admin-only, CSRF, replay prevention, private PDF/backup, original snapshot, public cache revision, excluded games and restoration with immutable report')
+        # Commitment letters: private administration, personal grants, immutable consent.
+        assert get(athlete,'compromissos.php')[0]==403
+        assert get(guest,'compromissos.php')[2].endswith('admin.php')
+        assert get(guest,'assinar-compromisso.php?t=bad')[0]==403
+        before_games=db.execute('SELECT * FROM games ORDER BY id').fetchall()
+        form=get(admin,'compromissos.php')[1]
+        get(admin,'compromissos.php',{'csrf':'bad','action':'create','body':'Carta ficticia','deadline':'2099-01-01T23:59','reviewed':'1'})
+        assert db.execute('SELECT COUNT(*) FROM commitment_campaigns').fetchone()[0]==0
+        get(admin,'compromissos.php',{'csrf':csrf(form),'action':'create','body':'Carta ficticia','deadline':'2026-02-30T23:59','reviewed':'1'})
+        assert db.execute('SELECT COUNT(*) FROM commitment_campaigns').fetchone()[0]==0
+        body='Confirmo meu compromisso de disputar o segundo turno.\n\nCaso surja uma dificuldade, comunicarei a organizacao. <Teste>'
+        _,form,_=get(admin,'compromissos.php',{'csrf':csrf(form),'action':'create','body':body,'deadline':'2099-01-01T23:59','reviewed':'1'})
+        campaign=db.execute('SELECT id FROM commitment_campaigns').fetchone()[0]
+        signers=db.execute('SELECT id FROM commitment_signers ORDER BY player_id').fetchall()
+        assert len(signers)==26 and '&lt;Teste&gt;' in form
+        sid=signers[0][0]
+        def letter_link(sid):
+            form=get(admin,'compromissos.php')[1]
+            page=get(admin,'compromissos.php',{'csrf':csrf(form),'action':'issue','id':sid})[1]
+            return re.search(r'assinar-compromisso.php\?t=([a-f0-9]{64})',page).group(1)
+        old=letter_link(sid); signer=client()
+        assert get(signer,'assinar-compromisso.php?t='+old)[0]==200
+        token=letter_link(sid)
+        assert get(signer,'assinar-compromisso.php?id='+sid)[0]==403
+        assert get(client(),'assinar-compromisso.php?t='+old)[0]==403
+        signer=client();status,page,url=get(signer,'assinar-compromisso.php?t='+token)
+        assert status==200 and '?t=' not in url and '&lt;Teste&gt;' in page
+        signcsrf=csrf(page)
+        signature=json.dumps([[[10+i*30,20+i*10] for i in range(10)]])
+        for values in [{'csrf':'bad','signature':signature,'consent':'1'},{'csrf':signcsrf,'signature':signature},{'csrf':signcsrf,'signature':'[]','consent':'1'}]:
+            get(signer,'assinar-compromisso.php?id='+sid,values)
+            assert db.execute('SELECT signed_at FROM commitment_signers WHERE id=?',(sid,)).fetchone()[0] is None
+        status,page,_=get(signer,'assinar-compromisso.php?id='+sid,{'csrf':signcsrf,'signature':signature,'consent':'1'})
+        assert status==200 and 'registrado' in page
+        assert get(client(),'assinar-compromisso.php?t='+token)[0]==403
+        assert get(athlete,'carta-compromisso.php?id='+sid)[0]==403
+        assert get(guest,'carta-compromisso.php?id='+sid)[2].endswith('admin.php')
+        document=get(admin,'carta-compromisso.php?id='+sid)[1]
+        assert '<svg' in document and '&lt;Teste&gt;' in document
+        def commitment_preview(html):
+            html=html.replace('href="admin.css"','href="../painel_php/public/admin.css"').replace('href="digital.css"','href="../painel_php/public/digital.css"').replace('href="commitments.css','href="../painel_php/public/commitments.css').replace('src="confirmations.js"','src="../painel_php/public/confirmations.js"')
+            return re.sub(r'src="asset.php\?file=([^"&]+)"',r'src="../site/\1"',html)
+        (ROOT/'previews/commitment-document.html').write_text(commitment_preview(document),encoding='utf-8')
+        (ROOT/'previews/commitment-admin.html').write_text(commitment_preview(get(admin,'compromissos.php')[1]),encoding='utf-8')
+        t2=letter_link(signers[1][0]);pending=client();pending_page=get(pending,'assinar-compromisso.php?t='+t2)[1]
+        (ROOT/'previews/commitment-sign.html').write_text(commitment_preview(pending_page),encoding='utf-8')
+        try:
+            db.execute("UPDATE commitment_campaigns SET body='changed' WHERE id=?",(campaign,));raise AssertionError('mutable letter')
+        except sqlite3.IntegrityError: db.rollback()
+        try:
+            db.execute("UPDATE commitment_signers SET signature='[]' WHERE id=?",(sid,));raise AssertionError('mutable signature')
+        except sqlite3.IntegrityError: db.rollback()
+        # Audit failure must roll back a valid signature.
+        db.execute("CREATE TRIGGER fail_commitment BEFORE INSERT ON audit_log WHEN NEW.action='Compromisso assinado' BEGIN SELECT RAISE(ABORT,'test'); END");db.commit()
+        get(pending,'assinar-compromisso.php?id='+signers[1][0],{'csrf':csrf(pending_page),'signature':signature,'consent':'1'})
+        assert db.execute('SELECT signed_at FROM commitment_signers WHERE id=?',signers[1]).fetchone()[0] is None
+        db.execute('DROP TRIGGER fail_commitment');db.commit()
+        form=get(admin,'compromissos.php')[1]
+        get(admin,'compromissos.php',{'csrf':csrf(form),'action':'create','body':'Nova carta ficticia','deadline':'2099-02-01T23:59','reviewed':'1'})
+        assert get(client(),'assinar-compromisso.php?t='+t2)[0]==403
+        assert get(admin,'carta-compromisso.php?id='+sid)[1]==document
+        assert db.execute('SELECT * FROM games ORDER BY id').fetchall()==before_games
+        # Tokens never appear in the audit log or stored as plaintext.
+        assert token not in str(db.execute('SELECT * FROM audit_log').fetchall())
+        assert db.execute('SELECT token_hash FROM commitment_signers WHERE id=?',(sid,)).fetchone()[0]==hashlib.sha256(token.encode()).hexdigest()
+        expired_token='a'*64
+        db.execute("INSERT INTO commitment_campaigns VALUES ('expired-test',99,'Expired test',1,'2000-01-01','Test',1)")
+        db.execute("INSERT INTO commitment_signers(id,campaign_id,player_id,player_name,token_hash) VALUES ('expired-signer','expired-test',1,'Ficticio',?)",(hashlib.sha256(expired_token.encode()).hexdigest(),));db.commit()
+        assert get(client(),'assinar-compromisso.php?t='+expired_token)[0]==403
+        latest=db.execute('SELECT id FROM commitment_signers WHERE campaign_id=(SELECT id FROM commitment_campaigns WHERE deadline>1 ORDER BY version DESC LIMIT 1) LIMIT 1').fetchone()[0]
+        latest_token=letter_link(latest)
+        backup_form=get(admin,'backup.php')[1]
+        get(admin,'backup.php',{'csrf':csrf(backup_form),'action':'restore','backup_name':full_name})
+        assert get(client(),'assinar-compromisso.php?t='+latest_token)[0]==403
+        assert db.execute('SELECT COUNT(*) FROM commitment_campaigns WHERE active=1').fetchone()[0]==0
+        assert db.execute('SELECT signed_at FROM commitment_signers WHERE id=?',(sid,)).fetchone()[0]
+        assert get(admin,'carta-compromisso.php?id='+sid)[1]==document
+        print('OK: commitment permissions, CSRF, dates, token rotation, signature/consent, replay, immutable snapshots, rollback, private printable letter and unchanged results')
         db.close()
     finally:
         if 'db' in locals(): db.close()

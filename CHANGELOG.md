@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 1.87 - 27/11/2026
+
+- Carta de compromisso do returno: texto e prazo conferidos pela administração, links individuais sem conta, assinatura pelo celular, acompanhamento privado e carta para imprimir/salvar PDF.
+- Texto, prazo, nomes e assinaturas preservados por versão; links substituídos ou encerrados não podem assinar. Novas versões exigem novas assinaturas. Pendências não alteram resultados nem marcam abandono.
+- Restauração preserva cartas históricas e revoga links pendentes; operações registradas na auditoria.
+
 ## 1.86 - 16/11/2026
 
 - Relatório PDF do encontro, com logos, participantes, partidas por pessoa, confrontos separados por turno, fonte ampliada e páginas numeradas. Download e abertura para impressão sem gravar a simulação no servidor.

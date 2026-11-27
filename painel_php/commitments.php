@@ -1,0 +1,88 @@
+<?php
+declare(strict_types=1);
+
+function initialiseCommitments(): void
+{
+    db()->exec("CREATE TABLE IF NOT EXISTS commitment_campaigns(id TEXT PRIMARY KEY,version INTEGER NOT NULL,body TEXT NOT NULL,deadline INTEGER NOT NULL,created_at TEXT NOT NULL,created_by TEXT NOT NULL,active INTEGER NOT NULL DEFAULT 1)");
+    db()->exec("CREATE TABLE IF NOT EXISTS commitment_signers(id TEXT PRIMARY KEY,campaign_id TEXT NOT NULL,player_id INTEGER NOT NULL,player_name TEXT NOT NULL,token_hash TEXT,signature TEXT,signed_at TEXT,UNIQUE(campaign_id,player_id))");
+    db()->exec('CREATE UNIQUE INDEX IF NOT EXISTS commitment_token ON commitment_signers(token_hash)');
+    db()->exec("CREATE TRIGGER IF NOT EXISTS commitment_body_immutable BEFORE UPDATE OF id,version,body,deadline,created_at,created_by ON commitment_campaigns BEGIN SELECT RAISE(ABORT,'Carta preservada'); END");
+    db()->exec("CREATE TRIGGER IF NOT EXISTS commitment_campaign_no_delete BEFORE DELETE ON commitment_campaigns BEGIN SELECT RAISE(ABORT,'Carta preservada'); END");
+    db()->exec("CREATE TRIGGER IF NOT EXISTS commitment_signed_immutable BEFORE UPDATE ON commitment_signers WHEN OLD.signed_at IS NOT NULL BEGIN SELECT RAISE(ABORT,'Assinatura preservada'); END");
+    db()->exec("CREATE TRIGGER IF NOT EXISTS commitment_signer_no_delete BEFORE DELETE ON commitment_signers BEGIN SELECT RAISE(ABORT,'Registro preservado'); END");
+}
+function commitmentDefaultText(): string
+{
+    return "Confirmo minha intenção e meu compromisso de disputar o segundo turno da Copa Lago de Pedra, colaborando com o agendamento e a realização das minhas partidas e respeitando os demais participantes.\n\nCaso surja uma situação de força maior que impeça minha continuidade, comprometo-me a comunicar a organização assim que possível, para que o caso seja analisado.\n\nAssumo este compromisso em respeito à amizade, à confiança e ao esforço de todos na realização do campeonato.";
+}
+function commitmentAdmin(): void
+{
+    if (!hasFullAccess()) throw new InvalidArgumentException('Acesso exclusivo da administração.');
+}
+function commitmentGet(string $id): array
+{
+    $q=db()->prepare('SELECT s.*,c.body,c.version,c.deadline,c.active,c.created_at,c.created_by FROM commitment_signers s JOIN commitment_campaigns c ON c.id=s.campaign_id WHERE s.id=?');$q->execute([$id]);
+    return $q->fetch() ?: throw new InvalidArgumentException('Carta indisponível.');
+}
+function commitmentCreate(string $body,string $deadline): string
+{
+    commitmentAdmin();$body=trim($body);
+    if ($body==='' || strlen($body)>12000 || preg_match('//u',$body)!==1 || preg_match_all('/./us',$body)>3000) throw new InvalidArgumentException('Informe o texto da carta em até 3000 caracteres.');
+    $date=DateTimeImmutable::createFromFormat('!Y-m-d\TH:i',$deadline);
+    if (!$date || $date->format('Y-m-d\TH:i')!==$deadline || $date->getTimestamp()<=time()) throw new InvalidArgumentException('Escolha uma data e um horário futuros para encerrar a coleta.');
+    return auditedTransaction(static function() use($body,$date): string {
+        $excluded=withdrawnIds();$players=array_filter(db()->query('SELECT id,name FROM players ORDER BY name')->fetchAll(),static fn($p)=>!in_array((int)$p['id'],$excluded,true));
+        if (!$players) throw new InvalidArgumentException('Não há participantes ativos.');
+        $version=1+(int)db()->query('SELECT COALESCE(MAX(version),0) FROM commitment_campaigns')->fetchColumn();
+        db()->exec('UPDATE commitment_campaigns SET active=0 WHERE active=1');
+        $id=bin2hex(random_bytes(16));
+        db()->prepare('INSERT INTO commitment_campaigns(id,version,body,deadline,created_at,created_by) VALUES (?,?,?,?,?,?)')->execute([$id,$version,$body,$date->getTimestamp(),gmdate('c'),auditActor()]);
+        $q=db()->prepare('INSERT INTO commitment_signers(id,campaign_id,player_id,player_name) VALUES (?,?,?,?)');
+        foreach($players as $p)$q->execute([bin2hex(random_bytes(16)),$id,$p['id'],$p['name']]);
+        auditRecord('Carta de compromisso criada','Carta '.$id,[],['versao'=>$version,'prazo'=>$date->format('c'),'participantes'=>count($players)]);
+        return $id;
+    });
+}
+function commitmentAvailable(array $r): void
+{
+    if (!$r['active'] || (int)$r['deadline']<time() || $r['signed_at']!==null || in_array((int)$r['player_id'],withdrawnIds(),true)) throw new InvalidArgumentException('Este link expirou, já foi utilizado ou a coleta foi encerrada. Procure a organização.');
+}
+function commitmentIssue(string $id): string
+{
+    commitmentAdmin();
+    return auditedTransaction(static function() use($id): string {
+        $r=commitmentGet($id);commitmentAvailable($r);$token=bin2hex(random_bytes(32));
+        db()->prepare('UPDATE commitment_signers SET token_hash=? WHERE id=?')->execute([hash('sha256',$token),$id]);
+        auditRecord('Link de compromisso emitido','Carta '.$r['campaign_id'],[],['nome'=>$r['player_name']]);return $token;
+    });
+}
+function commitmentGrant(string $token): array
+{
+    if (!preg_match('/^[a-f0-9]{64}$/D',$token)) throw new InvalidArgumentException('Link inválido.');
+    $hash=hash('sha256',$token);$q=db()->prepare('SELECT id FROM commitment_signers WHERE token_hash=?');$q->execute([$hash]);$id=$q->fetchColumn();
+    if (!$id) throw new InvalidArgumentException('Link inválido ou substituído.');
+    commitmentAvailable(commitmentGet($id));return ['id'=>$id,'hash'=>$hash];
+}
+function commitmentCheck(array $grant): array
+{
+    $r=commitmentGet($grant['id']);commitmentAvailable($r);
+    if (!is_string($r['token_hash']) || !hash_equals($r['token_hash'],$grant['hash'])) throw new InvalidArgumentException('Link substituído. Peça um novo à organização.');
+    return $r;
+}
+function commitmentSign(array $grant,string $signature,bool $consent): void
+{
+    auditedTransaction(static function() use($grant,$signature,$consent): void {
+        $r=commitmentCheck($grant);
+        if (!$consent) throw new InvalidArgumentException('Leia a carta e confirme seu compromisso.');
+        try {$strokes=digitalSignature($signature);} catch(InvalidArgumentException $e) {throw new InvalidArgumentException('Faça sua assinatura completa antes de salvar.');}
+        db()->prepare('UPDATE commitment_signers SET signature=?,signed_at=? WHERE id=?')->execute([json_encode($strokes,JSON_THROW_ON_ERROR),gmdate('c'),$r['id']]);
+        auditRecord('Compromisso assinado','Carta '.$r['campaign_id'],[],['nome'=>$r['player_name'],'versao'=>$r['version']],'Link individual','Portador do link de '.$r['player_name']);
+    });
+}
+function commitmentClose(string $id): void
+{
+    commitmentAdmin();auditedTransaction(static function() use($id): void {
+        db()->prepare('UPDATE commitment_campaigns SET active=0 WHERE id=?')->execute([$id]);
+        auditRecord('Coleta de compromissos encerrada','Carta '.$id,[],['status'=>'Encerrada']);
+    });
+}

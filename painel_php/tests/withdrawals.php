@@ -6,7 +6,7 @@ $files=[];
 function check(bool $ok,string $label): void { if(!$ok) throw new RuntimeException($label); }
 function denied(callable $fn,string $label): void { try {$fn();} catch(Throwable $e) {return;} throw new RuntimeException('Expected denial: '.$label); }
 try {
-    foreach (['db.php','withdrawals.php','audit.php','digital_sheet.php','version.php','notifications.php','login_security.php','confirmations.php','documents.php','attachments.php','complaints.php'] as $file) {copy(dirname(__DIR__).'/'.$file,$tmp.'/'.$file);$files[]=$tmp.'/'.$file;}
+    foreach (['db.php','withdrawals.php','audit.php','digital_sheet.php','version.php','notifications.php','login_security.php','confirmations.php','commitments.php','documents.php','attachments.php','complaints.php'] as $file) {copy(dirname(__DIR__).'/'.$file,$tmp.'/'.$file);$files[]=$tmp.'/'.$file;}
     file_put_contents($tmp.'/config.php',"<?php return ['database'=>__DIR__.'/test.sqlite','timezone'=>'America/Sao_Paulo','notification_email'=>'organizer@example.invalid','base_url'=>'https://example.invalid','admin_password'=>'test'];");$files[]=$tmp.'/config.php';
     $mail=[];
     function smtpSend($to,$subject,$text): void { $GLOBALS['mail'][]=[$to,$subject,$text]; }

@@ -327,3 +327,9 @@ Em **Quem falta enfrentar?**, o compartilhamento usa as partidas pendentes do jo
 O filtro Turno funciona na consulta pública e administrativa, limita as opções de rodada e é preservado na paginação, no salvamento e no retorno dos anexos. O compartilhamento de jogos respeita esse filtro.
 
 O encontro oferece relatório PDF local via pdfmake, com logos incorporados, fontes de 14 pontos, tabelas por turno e paginação. O arquivo pode ser baixado ou aberto para imprimir. Mudanças e fechamento revogam a URL temporária; gerações anteriores em andamento são descartadas. Nenhum dado da simulação é enviado ao servidor.
+
+### Compromisso do returno
+
+`public/compromissos.php` exige acesso administrativo. A carta possui texto, prazo e lista de nomes preservados por versão. `public/assinar-compromisso.php` troca o token individual por uma autorização de sessão; somente hashes SHA-256 ficam no banco. A assinatura exige consentimento, validação dos traços, CSRF e link vigente. Rotação de links, vencimento, encerramento e nova versão revogam o acesso anterior. O link identifica o convite, sem verificação adicional de identidade.
+
+As tabelas `commitment_campaigns` e `commitment_signers` são criadas automaticamente ao acessar o recurso. Assinaturas ficam no SQLite, com documentos HTML para imprimir/salvar PDF reservados aos administradores. Triggers preservam cartas e assinaturas concluídas. Auditoria e operações são transacionais; não mudam jogos, pontos ou abandonos. A restauração importa registros históricos ausentes, preserva os existentes, encerra as coletas e revoga os tokens pendentes. Não há agendamento nem envio automático.
