@@ -60,12 +60,12 @@ with tempfile.TemporaryDirectory(prefix='copa-audit-http-') as directory:
             try: get(guest,'admin.php'); break
             except URLError: time.sleep(.1)
         status,login_html,_=get(guest,'admin.php')
-        assert 'Voltar à área pública' in login_html and 'Versão 1.88' in login_html
+        assert 'Voltar à área pública' in login_html and 'Versão 1.89' in login_html
         assert login_html.count('id="login"')==1
         status,guide_html,_=get(guest,'guia.php')
-        assert status==200 and '<svg' in guide_html and 'Versão 1.88' in guide_html
+        assert status==200 and '<svg' in guide_html and 'Versão 1.89' in guide_html
         status,public_html,_=get(guest,'index.php')
-        assert status==200 and 'href="guia.php"' in public_html and 'Versão 1.88' in public_html
+        assert status==200 and 'href="guia.php"' in public_html and 'Versão 1.89' in public_html
         assert 'id="public-refresh"' in public_html and 'id="public-refresh"' not in login_html
         with guest.open(base+'data.php?format=json') as response:
             assert 'no-store' in response.headers['Cache-Control']
@@ -82,7 +82,7 @@ with tempfile.TemporaryDirectory(prefix='copa-audit-http-') as directory:
         login_html = credits_preview(login_html)
         (ROOT/'previews/guia.html').write_text(guide_html.replace('href="guia.css?', 'href="../painel_php/public/guia.css?'),encoding='utf-8')
         (ROOT/'previews/login.html').write_text(login_html.replace('href="admin.css?', 'href="../painel_php/public/admin.css?'),encoding='utf-8')
-        print('OK: retorno publico, guia sem login e versao 1.88 consistente')
+        print('OK: retorno publico, guia sem login e versao 1.89 consistente')
         status,html,url=get(guest,'auditoria.php')
         assert url.endswith('admin.php') and 'Histórico de ações' not in html
         athlete=client();get(athlete,'admin.php',{'login':'Atleta','password':'test-only'})
@@ -950,17 +950,46 @@ with tempfile.TemporaryDirectory(prefix='copa-audit-http-') as directory:
         signers=db.execute('SELECT id FROM commitment_signers ORDER BY player_id').fetchall()
         assert len(signers)==26 and '&lt;Teste&gt;' in form
         sid=signers[0][0]
-        def letter_link(sid):
+        def letter_link(sid,full_name='Carlos Augusto Exemplo'):
             form=get(admin,'compromissos.php')[1]
-            page=get(admin,'compromissos.php',{'csrf':csrf(form),'action':'issue','id':sid})[1]
+            page=get(admin,'compromissos.php',{'csrf':csrf(form),'action':'issue','id':sid,'full_name':full_name})[1]
             return re.search(r'assinar-compromisso.php\?t=([a-f0-9]{64})',page).group(1)
+        # Suggestions use linked account names, never an unrelated account or nickname.
+        db.execute("INSERT INTO users(name,username,email,player_id,created_at,role) VALUES ('Nome Completo Ficticio','commitment-name','name@example.invalid',11,'2026-01-01','player')")
+        db.commit()
+        def name_field(html,signer_id):
+            card=next(c for c in html.split('<article') if 'value="'+signer_id+'"' in c)
+            return re.search(r'name="full_name"[^>]*value="([^"]*)"',card).group(1)
+        form=get(admin,'compromissos.php')[1]
+        assert name_field(form,signers[10][0])=='Nome Completo Ficticio'
+        assert name_field(form,signers[11][0])==''
+        db.execute("INSERT INTO users(name,username,email,player_id,created_at,role) VALUES ('Outro Nome Ficticio','commitment-other','other-name@example.invalid',11,'2026-01-01','player')")
+        db.commit()
+        assert name_field(get(admin,'compromissos.php')[1],signers[10][0])==''
+        accounts_before=db.execute('SELECT * FROM users ORDER BY id').fetchall()
+        players_before=db.execute('SELECT * FROM players ORDER BY id').fetchall()
+        for invalid in ['', '  ', 'X', 'X'*101, 'Nome\nInvalido']:
+            get(admin,'compromissos.php',{'csrf':csrf(form),'action':'issue','id':sid,'full_name':invalid})
+            assert db.execute('SELECT full_name,token_hash FROM commitment_signers WHERE id=?',(sid,)).fetchone()==(None,None)
+        assert get(athlete,'compromissos.php',{'csrf':csrf(form),'action':'issue','id':sid,'full_name':'Nome Invasor'})[0]==403
+        get(admin,'compromissos.php',{'csrf':'bad','action':'issue','id':sid,'full_name':'Nome Invasor'})
+        assert db.execute('SELECT full_name FROM commitment_signers WHERE id=?',(sid,)).fetchone()[0] is None
         old=letter_link(sid); signer=client()
         assert get(signer,'assinar-compromisso.php?t='+old)[0]==200
-        token=letter_link(sid)
+        token=letter_link(sid,'  Carlos   Augusto Corrigido  ')
         assert get(signer,'assinar-compromisso.php?id='+sid)[0]==403
         assert get(client(),'assinar-compromisso.php?t='+old)[0]==403
         signer=client();status,page,url=get(signer,'assinar-compromisso.php?t='+token)
         assert status==200 and '?t=' not in url and '&lt;Teste&gt;' in page
+        assert 'Carlos Augusto Corrigido' in page
+        assert db.execute('SELECT full_name FROM commitment_signers WHERE id=?',(sid,)).fetchone()[0]=='Carlos Augusto Corrigido'
+        previous=db.execute('SELECT full_name,token_hash FROM commitment_signers WHERE id=?',(sid,)).fetchone()
+        db.execute("CREATE TRIGGER fail_name BEFORE INSERT ON audit_log WHEN NEW.action='Link de compromisso emitido' BEGIN SELECT RAISE(ABORT,'test'); END");db.commit()
+        get(admin,'compromissos.php',{'csrf':csrf(form),'action':'issue','id':sid,'full_name':'Nome Nao Salvo'})
+        assert db.execute('SELECT full_name,token_hash FROM commitment_signers WHERE id=?',(sid,)).fetchone()==previous
+        db.execute('DROP TRIGGER fail_name');db.commit()
+        assert get(signer,'assinar-compromisso.php?id='+sid)[0]==200
+
         signcsrf=csrf(page)
         signature=json.dumps([[[10+i*30,20+i*10] for i in range(10)]])
         for values in [{'csrf':'bad','response':'yes'},{'csrf':signcsrf},{'csrf':signcsrf,'response':'invalid'}]:
@@ -974,6 +1003,13 @@ with tempfile.TemporaryDirectory(prefix='copa-audit-http-') as directory:
         document=get(admin,'carta-compromisso.php?id='+sid)[1]
         assert 'Sim, comprometo-me.' in document and '&lt;Teste&gt;' in document and '<svg' not in document
         assert db.execute('SELECT response,signature FROM commitment_signers WHERE id=?',(sid,)).fetchone()==('yes',None)
+        assert 'Carlos Augusto Corrigido' in document
+        get(admin,'compromissos.php',{'csrf':csrf(form),'action':'issue','id':sid,'full_name':'Nome Posterior'})
+        assert get(admin,'carta-compromisso.php?id='+sid)[1]==document
+        assert db.execute('SELECT * FROM users ORDER BY id').fetchall()==accounts_before
+        assert db.execute('SELECT * FROM players ORDER BY id').fetchall()==players_before
+        assert 'Carlos Augusto Corrigido' in str(db.execute("SELECT * FROM audit_log WHERE action='Link de compromisso emitido'").fetchall())
+
         def commitment_preview(html):
             html=html.replace('href="admin.css"','href="../painel_php/public/admin.css"').replace('href="digital.css"','href="../painel_php/public/digital.css"').replace('href="commitments.css','href="../painel_php/public/commitments.css').replace('src="confirmations.js"','src="../painel_php/public/confirmations.js"')
             return re.sub(r'src="asset.php\?file=([^"&]+)"',r'src="../site/\1"',html)
@@ -1006,6 +1042,7 @@ with tempfile.TemporaryDirectory(prefix='copa-audit-http-') as directory:
         db.execute('VACUUM INTO ?', (str(app/'backups'/old_backup),))
         with sqlite3.connect(app/'backups'/old_backup) as old_db:
             old_db.execute('ALTER TABLE commitment_signers DROP COLUMN response')
+            old_db.execute('ALTER TABLE commitment_signers DROP COLUMN full_name')
             old_db.execute("INSERT INTO commitment_signers(id,campaign_id,player_id,player_name,signature,signed_at) VALUES ('legacy-import','old-import',999,'Historical fixture',?,'2026-11-01T12:00:00Z')",(signature,))
             old_db.execute("INSERT INTO commitment_campaigns VALUES ('old-import',98,'Historical text',1,'2026-11-01','Test',0)")
         old_db.close()
@@ -1014,6 +1051,7 @@ with tempfile.TemporaryDirectory(prefix='copa-audit-http-') as directory:
         get(admin,'backup.php',{'csrf':csrf(backup_form),'action':'restore','backup_name':old_backup})
         assert '<svg' in get(admin,'carta-compromisso.php?id=legacy-import')[1]
         assert get(admin,'carta-compromisso.php?id='+legacy)[1]==legacy_document
+        assert db.execute('SELECT full_name FROM commitment_signers WHERE id=?',(sid,)).fetchone()[0]=='Carlos Augusto Corrigido'
         assert db.execute('SELECT response FROM commitment_signers WHERE id=?',signers[1]).fetchone()[0]=='no'
 
         form=get(admin,'compromissos.php')[1]

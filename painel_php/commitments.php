@@ -8,6 +8,7 @@ function initialiseCommitments(): void
     db()->exec('CREATE UNIQUE INDEX IF NOT EXISTS commitment_token ON commitment_signers(token_hash)');
     $columns=array_column(db()->query('PRAGMA table_info(commitment_signers)')->fetchAll(),'name');
     if (!in_array('response',$columns,true)) db()->exec("ALTER TABLE commitment_signers ADD COLUMN response TEXT CHECK(response IN ('yes','no'))");
+    if (!in_array('full_name',$columns,true)) db()->exec('ALTER TABLE commitment_signers ADD COLUMN full_name TEXT');
     db()->exec("CREATE TRIGGER IF NOT EXISTS commitment_body_immutable BEFORE UPDATE OF id,version,body,deadline,created_at,created_by ON commitment_campaigns BEGIN SELECT RAISE(ABORT,'Carta preservada'); END");
     db()->exec("CREATE TRIGGER IF NOT EXISTS commitment_campaign_no_delete BEFORE DELETE ON commitment_campaigns BEGIN SELECT RAISE(ABORT,'Carta preservada'); END");
     db()->exec("CREATE TRIGGER IF NOT EXISTS commitment_signed_immutable BEFORE UPDATE ON commitment_signers WHEN OLD.signed_at IS NOT NULL BEGIN SELECT RAISE(ABORT,'Assinatura preservada'); END");
@@ -17,13 +18,24 @@ function commitmentDefaultText(): string
 {
     return 'Você se compromete a jogar a Copa Lago de Pedra até o final do campeonato?';
 }
+function commitmentName(array $row): string
+{
+    return $row['full_name'] ?? $row['player_name'];
+}
+function commitmentSuggestedName(int $playerId): string
+{
+    $q=db()->prepare("SELECT DISTINCT trim(name) FROM users WHERE player_id=? AND trim(name)<>''");
+    $q->execute([$playerId]);$names=$q->fetchAll(PDO::FETCH_COLUMN);
+    // Do not guess which account represents the participant when names disagree.
+    return count($names)===1 ? $names[0] : '';
+}
 function commitmentRespond(array $grant,string $response): void
 {
     auditedTransaction(static function() use($grant,$response): void {
         $r=commitmentCheck($grant);
         if (!in_array($response,['yes','no'],true)) throw new InvalidArgumentException('Escolha Sim ou Não antes de confirmar.');
         db()->prepare('UPDATE commitment_signers SET response=?,signed_at=? WHERE id=?')->execute([$response,gmdate('c'),$r['id']]);
-        auditRecord('Compromisso respondido','Carta '.$r['campaign_id'],[],['nome'=>$r['player_name'],'versao'=>$r['version'],'status'=>$response==='yes'?'Confirmou':'Não poderá continuar'],'Link individual','Portador do link de '.$r['player_name']);
+        auditRecord('Compromisso respondido','Carta '.$r['campaign_id'],[],['nome'=>commitmentName($r),'versao'=>$r['version'],'status'=>$response==='yes'?'Confirmou':'Não poderá continuar'],'Link individual','Portador do link de '.commitmentName($r));
     });
 }
 function commitmentAdmin(): void
@@ -58,13 +70,17 @@ function commitmentAvailable(array $r): void
 {
     if (!$r['active'] || (int)$r['deadline']<time() || $r['signed_at']!==null || in_array((int)$r['player_id'],withdrawnIds(),true)) throw new InvalidArgumentException('Este link expirou, já foi utilizado ou a coleta foi encerrada. Procure a organização.');
 }
-function commitmentIssue(string $id): string
+function commitmentIssue(string $id,string $fullName): string
 {
     commitmentAdmin();
-    return auditedTransaction(static function() use($id): string {
+    if (preg_match('//u',$fullName)!==1 || preg_match('/[\x00-\x1F\x7F]/u',$fullName)) throw new InvalidArgumentException('Informe um nome completo válido.');
+    $fullName=trim(preg_replace('/\s+/u',' ',$fullName));
+    $length=preg_match_all('/./us',$fullName);
+    if ($length<3 || $length>100) throw new InvalidArgumentException('Informe o nome completo, entre 3 e 100 caracteres.');
+    return auditedTransaction(static function() use($id,$fullName): string {
         $r=commitmentGet($id);commitmentAvailable($r);$token=bin2hex(random_bytes(32));
-        db()->prepare('UPDATE commitment_signers SET token_hash=? WHERE id=?')->execute([hash('sha256',$token),$id]);
-        auditRecord('Link de compromisso emitido','Carta '.$r['campaign_id'],[],['nome'=>$r['player_name']]);return $token;
+        db()->prepare('UPDATE commitment_signers SET token_hash=?,full_name=? WHERE id=?')->execute([hash('sha256',$token),$fullName,$id]);
+        auditRecord('Link de compromisso emitido','Carta '.$r['campaign_id'],['nome'=>commitmentName($r)],['nome'=>$fullName]);return $token;
     });
 }
 function commitmentGrant(string $token): array

@@ -1,3 +1,8 @@
+# 1.89 — 27/11/2026
+
+- Coleta de compromisso com nome completo conferido e editável pela administração antes de gerar ou substituir o link. Sugestão pela conta vinculada, sem alterar apelidos na classificação.
+- Nome completo na resposta e no PDF, correções auditadas e links anteriores revogados. Registros já respondidos preservados; compatibilidade com backups antigos.
+
 # 1.88 — 27/11/2026
 
 - Compromisso simplificado: escolha Sim ou Não e confirme, sem desenhar assinatura. Painel distingue confirmações, recusas e pendências, com registro imprimível.

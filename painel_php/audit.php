@@ -200,6 +200,7 @@ function restoreAuditedBackup(string $source, string $safety): void
                 $cols=array_column($pdo->query('PRAGMA restoration.table_info(commitment_signers)')->fetchAll(),'name');
                 $fields='id,campaign_id,player_id,player_name,token_hash,signature,signed_at';
                 if(in_array('response',$cols,true)) $fields.=',response';
+                if(in_array('full_name',$cols,true)) $fields.=',full_name';
                 $pdo->exec('INSERT OR IGNORE INTO main.commitment_signers ('.$fields.') SELECT '.$fields.' FROM restoration.commitment_signers');
             }
             $pdo->exec('UPDATE main.commitment_signers SET token_hash=NULL WHERE signed_at IS NULL');
