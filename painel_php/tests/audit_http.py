@@ -60,12 +60,12 @@ with tempfile.TemporaryDirectory(prefix='copa-audit-http-') as directory:
             try: get(guest,'admin.php'); break
             except URLError: time.sleep(.1)
         status,login_html,_=get(guest,'admin.php')
-        assert 'Voltar à área pública' in login_html and 'Versão 1.91' in login_html
+        assert 'Voltar à área pública' in login_html and 'Versão 1.92' in login_html
         assert login_html.count('id="login"')==1
         status,guide_html,_=get(guest,'guia.php')
-        assert status==200 and '<svg' in guide_html and 'Versão 1.91' in guide_html
+        assert status==200 and '<svg' in guide_html and 'Versão 1.92' in guide_html
         status,public_html,_=get(guest,'index.php')
-        assert status==200 and 'href="guia.php"' in public_html and 'Versão 1.91' in public_html
+        assert status==200 and 'href="guia.php"' in public_html and 'Versão 1.92' in public_html
         assert 'id="public-refresh"' in public_html and 'id="public-refresh"' not in login_html
         with guest.open(base+'data.php?format=json') as response:
             assert 'no-store' in response.headers['Cache-Control']
@@ -82,7 +82,7 @@ with tempfile.TemporaryDirectory(prefix='copa-audit-http-') as directory:
         login_html = credits_preview(login_html)
         (ROOT/'previews/guia.html').write_text(guide_html.replace('href="guia.css?', 'href="../painel_php/public/guia.css?'),encoding='utf-8')
         (ROOT/'previews/login.html').write_text(login_html.replace('href="admin.css?', 'href="../painel_php/public/admin.css?'),encoding='utf-8')
-        print('OK: retorno publico, guia sem login e versao 1.91 consistente')
+        print('OK: retorno publico, guia sem login e versao 1.92 consistente')
         status,html,url=get(guest,'auditoria.php')
         assert url.endswith('admin.php') and 'Histórico de ações' not in html
         athlete=client();get(athlete,'admin.php',{'login':'Atleta','password':'test-only'})
@@ -1033,7 +1033,7 @@ with tempfile.TemporaryDirectory(prefix='copa-audit-http-') as directory:
         assert 'Carlos Augusto Corrigido' in str(db.execute("SELECT * FROM audit_log WHERE action='Link de compromisso emitido'").fetchall())
 
         def commitment_preview(html):
-            html=html.replace('href="admin.css"','href="../painel_php/public/admin.css"').replace('href="digital.css"','href="../painel_php/public/digital.css"').replace('href="commitments.css','href="../painel_php/public/commitments.css').replace('src="confirmations.js"','src="../painel_php/public/confirmations.js"')
+            html=html.replace('href="commitment-report.css','href="../painel_php/public/commitment-report.css').replace('src="commitment-report.js"','src="../painel_php/public/commitment-report.js"').replace('href="admin.css"','href="../painel_php/public/admin.css"').replace('href="digital.css"','href="../painel_php/public/digital.css"').replace('href="commitments.css','href="../painel_php/public/commitments.css').replace('src="confirmations.js"','src="../painel_php/public/confirmations.js"')
             return re.sub(r'src="asset.php\?file=([^"&]+)"',r'src="../site/\1"',html)
         (ROOT/'previews/commitment-document.html').write_text(commitment_preview(document),encoding='utf-8')
         (ROOT/'previews/commitment-admin.html').write_text(commitment_preview(get(admin,'compromissos.php')[1]),encoding='utf-8')
@@ -1120,6 +1120,26 @@ with tempfile.TemporaryDirectory(prefix='copa-audit-http-') as directory:
         extend('2099-02-01T23:59',previous=effective)  # shorter deadline
         extend('2099-03-01T23:59',previous=effective)  # same deadline
         assert db.execute('SELECT COUNT(*) FROM commitment_extensions').fetchone()[0]==1
+        # Read-only private report, exact counts, effective deadline and safe sharing.
+        assert get(guest,'relatorio-compromisso.php?id='+ext)[2].endswith('admin.php')
+        assert get(athlete,'relatorio-compromisso.php?id='+ext)[0]==403
+        assert get(admin,'relatorio-compromisso.php?id=missing')[0]==404
+        before_report=db.execute('SELECT * FROM commitment_signers ORDER BY id').fetchall()
+        notices_before_report=commitment_mails()
+        status,report,_=get(admin,'relatorio-compromisso.php?id='+ext)
+        assert status==200 and '79,2%' in report and '19 de 24' in report and '01/03/2099 23:59' in report
+        assert report.count('class="report-player"')==24
+        assert 'token_hash' not in report and ext_token not in report and 'assinar-compromisso.php' not in report
+        from html import unescape
+        from urllib.parse import parse_qs, urlsplit
+        wa_url=unescape(re.search(r'href="(https://wa.me/[^"]+)"',report).group(1))
+        shared=parse_qs(urlsplit(wa_url).query)['text'][0]
+        assert '79,2%' in shared and 'Ficticio' not in shared and ext not in shared
+        assert db.execute('SELECT * FROM commitment_signers ORDER BY id').fetchall()==before_report
+        assert commitment_mails()==notices_before_report
+        (ROOT/'previews/commitment-report.html').write_text(commitment_preview(report),encoding='utf-8')
+        mixed=get(admin,'relatorio-compromisso.php?id='+campaign)[1]
+        assert 'Carlos Augusto Corrigido' in mixed and mixed.count('class="report-player"')==26
         resumed=client();status,resumed_page,_=get(resumed,'assinar-compromisso.php?t='+ext_token)
         assert status==200 and '01/03/2099 23:59' in resumed_page
         get(resumed,'assinar-compromisso.php?id=ext-20',{'csrf':csrf(resumed_page),'response':'yes'})

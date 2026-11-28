@@ -1,3 +1,9 @@
+# 1.92 — 28/11/2026
+
+- Resumo visual do compromisso com três cartões e barra de participação.
+- Relatório administrativo A4 para impressão/PDF, com logos, cabeçalho repetido, páginas numeradas, listas por situação e data/hora das respostas.
+- Resumo curto para copiar ou compartilhar manualmente no WhatsApp, sem nomes nem links pessoais. Guia atualizado.
+
 # 1.91 — 28/11/2026
 
 - Opção Prorrogar prazo no Compromisso do returno: os mesmos links vencidos voltam a aceitar respostas dos pendentes, preservando respostas e documentos anteriores.

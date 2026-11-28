@@ -48,7 +48,7 @@ try:
             return result['result'].get('value')
         call('Page.enable')
         call('Browser.setDownloadBehavior',dict(behavior='deny'))
-        for name in ['admin','sign','document']:
+        for name in ['admin','sign','document','report']:
             call('Page.navigate',dict(url=base+'/previews/commitment-'+name+'.html'));time.sleep(.3)
             if name=='admin':
                 assert js("!!document.querySelector('[name=new_deadline]')")
@@ -65,6 +65,32 @@ try:
                 js("document.querySelector('[value=no]').click()")
                 assert js("!document.querySelector('[value=yes]').checked && document.querySelector('[value=no]').checked")
                 (ROOT/'previews/commitment-mobile.png').write_bytes(base64.b64decode(call('Page.captureScreenshot')['data']))
+            if name=='report':
+                call('Emulation.setDeviceMetricsOverride',dict(width=390,height=900,deviceScaleFactor=1,mobile=True))
+                js("document.querySelector('.report-actions details').open=true")
+                assert js("document.documentElement.scrollWidth<=innerWidth")
+                js("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.copiedReport=text}}})")
+                js("document.querySelector('[data-report-copy]').click()")
+                assert js("window.copiedReport===document.getElementById('report-message').value")
+                js("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw Error('denied')}}})")
+                js("document.querySelector('[data-report-copy]').click()")
+                assert js("document.activeElement.id==='report-message'")
+                js("document.querySelector('.report-actions details').open=false")
+                call('Emulation.setDeviceMetricsOverride',dict(width=1280,height=1000,deviceScaleFactor=1,mobile=False))
+                raw=base64.b64decode(call('Page.printToPDF',dict(printBackground=True,preferCSSPageSize=True))['data'])
+                (ROOT/'previews/commitment-report.pdf').write_bytes(raw)
+                with fitz.open(stream=raw,filetype='pdf') as pdf:
+                    assert 2<=len(pdf)<=3,len(pdf)
+                    text=''.join(page.get_text() for page in pdf)
+                    assert '79,2%' in text and '19 de 24' in text and '01/03/2099' in text
+                    for i,page in enumerate(pdf):
+                        content=page.get_text()
+                        assert 'I COPA LAGO DE PEDRA' in content and 'gina '+str(i+1)+' de '+str(len(pdf)) in content,content
+                        assert 'WhatsApp' not in content
+                        assert len(page.get_images())>=2
+                        for block in page.get_text('blocks'):
+                            assert block[0]>=0 and block[2]<=page.rect.width+1 and block[1]>=0 and block[3]<=page.rect.height+1,block
+                        page.get_pixmap(matrix=fitz.Matrix(1.2,1.2)).save(str(ROOT/f'previews/commitment-report-{i+1}.png'))
             if name=='document':
                 result=call('Page.printToPDF',dict(printBackground=True,preferCSSPageSize=True))
                 raw=base64.b64decode(result['data']);(ROOT/'previews/commitment.pdf').write_bytes(raw)
