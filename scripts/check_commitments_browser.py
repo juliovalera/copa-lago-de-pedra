@@ -50,6 +50,9 @@ try:
         call('Browser.setDownloadBehavior',dict(behavior='deny'))
         for name in ['admin','sign','document']:
             call('Page.navigate',dict(url=base+'/previews/commitment-'+name+'.html'));time.sleep(.3)
+            if name=='admin':
+                assert js("!!document.querySelector('[name=new_deadline]')")
+                js("document.querySelector('[name=new_deadline]').closest('details').open=true")
             for width in [320,390,1280]:
                 call('Emulation.setDeviceMetricsOverride',dict(width=width,height=900,deviceScaleFactor=1,mobile=False))
                 assert js("document.documentElement.scrollWidth<=innerWidth"),(name,width)

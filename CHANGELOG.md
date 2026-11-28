@@ -1,3 +1,8 @@
+# 1.91 — 28/11/2026
+
+- Opção Prorrogar prazo no Compromisso do returno: os mesmos links vencidos voltam a aceitar respostas dos pendentes, preservando respostas e documentos anteriores.
+- Validação de data e horário, proteção contra prazo desatualizado e registro na Auditoria. Coletas encerradas e links substituídos não são reativados. Histórico de prorrogações preservado nos backups.
+
 # 1.90 — 27/11/2026
 
 - Aviso por e-mail a cada resposta ao compromisso, para administradores ativos e organização, com nome completo, Sim/Não, data, horário e link para o painel. Endereços repetidos recebem um único aviso.

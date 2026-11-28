@@ -196,6 +196,7 @@ function restoreAuditedBackup(string $source, string $safety): void
             $pdo->exec("UPDATE main.match_confirmations SET status='cancelled' WHERE status='pending'");
             // Keep signed letters and import missing historical records; never revive links.
             if (in_array('commitment_campaigns',$tables,true)) $pdo->exec('INSERT OR IGNORE INTO main.commitment_campaigns SELECT * FROM restoration.commitment_campaigns');
+            if (in_array('commitment_extensions',$tables,true)) $pdo->exec('INSERT OR IGNORE INTO main.commitment_extensions SELECT * FROM restoration.commitment_extensions');
             if (in_array('commitment_signers',$tables,true)) {
                 $cols=array_column($pdo->query('PRAGMA restoration.table_info(commitment_signers)')->fetchAll(),'name');
                 $fields='id,campaign_id,player_id,player_name,token_hash,signature,signed_at';

@@ -60,12 +60,12 @@ with tempfile.TemporaryDirectory(prefix='copa-audit-http-') as directory:
             try: get(guest,'admin.php'); break
             except URLError: time.sleep(.1)
         status,login_html,_=get(guest,'admin.php')
-        assert 'Voltar à área pública' in login_html and 'Versão 1.90' in login_html
+        assert 'Voltar à área pública' in login_html and 'Versão 1.91' in login_html
         assert login_html.count('id="login"')==1
         status,guide_html,_=get(guest,'guia.php')
-        assert status==200 and '<svg' in guide_html and 'Versão 1.90' in guide_html
+        assert status==200 and '<svg' in guide_html and 'Versão 1.91' in guide_html
         status,public_html,_=get(guest,'index.php')
-        assert status==200 and 'href="guia.php"' in public_html and 'Versão 1.90' in public_html
+        assert status==200 and 'href="guia.php"' in public_html and 'Versão 1.91' in public_html
         assert 'id="public-refresh"' in public_html and 'id="public-refresh"' not in login_html
         with guest.open(base+'data.php?format=json') as response:
             assert 'no-store' in response.headers['Cache-Control']
@@ -82,7 +82,7 @@ with tempfile.TemporaryDirectory(prefix='copa-audit-http-') as directory:
         login_html = credits_preview(login_html)
         (ROOT/'previews/guia.html').write_text(guide_html.replace('href="guia.css?', 'href="../painel_php/public/guia.css?'),encoding='utf-8')
         (ROOT/'previews/login.html').write_text(login_html.replace('href="admin.css?', 'href="../painel_php/public/admin.css?'),encoding='utf-8')
-        print('OK: retorno publico, guia sem login e versao 1.90 consistente')
+        print('OK: retorno publico, guia sem login e versao 1.91 consistente')
         status,html,url=get(guest,'auditoria.php')
         assert url.endswith('admin.php') and 'Histórico de ações' not in html
         athlete=client();get(athlete,'admin.php',{'login':'Atleta','password':'test-only'})
@@ -1080,10 +1080,67 @@ with tempfile.TemporaryDirectory(prefix='copa-audit-http-') as directory:
         db.execute('UPDATE commitment_signers SET signature=?,signed_at=? WHERE id=?',(signature,'2026-11-01T12:00:00Z',legacy));db.commit()
         legacy_document=get(admin,'carta-compromisso.php?id='+legacy)[1]
         assert '<svg' in legacy_document
+        # Extend an expired collection with 19 completed responses and five pending.
+        ext='e'*32
+        db.execute("INSERT INTO commitment_campaigns VALUES (?,100,'Compromisso ficticio',1,'2000-01-01','Test',1)",(ext,))
+        ext_token='d'*64
+        for number in range(1,25):
+            db.execute('INSERT INTO commitment_signers(id,campaign_id,player_id,player_name,token_hash,signed_at,response) VALUES (?,?,?,?,?,?,?)',('ext-'+str(number),ext,number,'Ficticio '+str(number),hashlib.sha256(ext_token.encode()).hexdigest() if number==20 else None,'2026-11-01T12:00:00Z' if number<=19 else None,'yes' if number<=19 else None))
+        db.commit()
+        frozen=db.execute('SELECT * FROM commitment_signers WHERE campaign_id=? ORDER BY id',(ext,)).fetchall()
+        mails_before_extension=commitment_mails()
+        assert get(client(),'assinar-compromisso.php?t='+ext_token)[0]==403
+        ext_form=get(admin,'compromissos.php?id='+ext)[1]
+        assert 'Prorrogar prazo' in ext_form
+        def extend(new='2099-03-01T23:59',previous='1',session=admin,csrf_value=None):
+            return get(session,'compromissos.php?id='+ext,{'csrf':csrf(ext_form) if csrf_value is None else csrf_value,'action':'extend','id':ext,'new_deadline':new,'previous_deadline':previous})
+        assert extend(session=athlete)[0]==403
+        extend(csrf_value='bad')
+        for date_value in ['', '2026-02-30T12:00','2000-01-01T12:00']:
+            extend(date_value)
+        extend(previous='wrong')
+        assert db.execute('SELECT COUNT(*) FROM commitment_extensions').fetchone()[0]==0
+        db.execute("CREATE TRIGGER fail_extension BEFORE INSERT ON audit_log WHEN NEW.action='Prazo do compromisso prorrogado' BEGIN SELECT RAISE(ABORT,'test'); END");db.commit()
+        extend()
+        assert db.execute('SELECT COUNT(*) FROM commitment_extensions').fetchone()[0]==0
+        assert get(client(),'assinar-compromisso.php?t='+ext_token)[0]==403
+        db.execute('DROP TRIGGER fail_extension');db.commit()
+        _,extended_page,_=extend()
+        assert 'Prazo prorrogado' in extended_page and '01/03/2099 23:59' in extended_page
+        effective=str(db.execute('SELECT deadline FROM commitment_extensions WHERE campaign_id=?',(ext,)).fetchone()[0])
+        assert db.execute('SELECT deadline FROM commitment_campaigns WHERE id=?',(ext,)).fetchone()[0]==1
+        assert db.execute('SELECT * FROM commitment_signers WHERE campaign_id=? ORDER BY id',(ext,)).fetchall()==frozen
+        assert get(admin,'carta-compromisso.php?id='+sid)[1]==document
+        assert commitment_mails()==mails_before_extension
+        extension_event=db.execute("SELECT actor,before_json,after_json FROM audit_log WHERE action='Prazo do compromisso prorrogado' ORDER BY rowid DESC LIMIT 1").fetchone()
+        assert extension_event[0] and json.loads(extension_event[1])['prazo']!=json.loads(extension_event[2])['prazo']
+        audit_extension=get(admin,'auditoria.php')[1]
+        assert '01/03/2099 23:59' in audit_extension and '31/12/1969 21:00' in audit_extension
+        extend('2099-04-01T23:59',previous='1')  # stale admin form
+        extend('2099-02-01T23:59',previous=effective)  # shorter deadline
+        extend('2099-03-01T23:59',previous=effective)  # same deadline
+        assert db.execute('SELECT COUNT(*) FROM commitment_extensions').fetchone()[0]==1
+        resumed=client();status,resumed_page,_=get(resumed,'assinar-compromisso.php?t='+ext_token)
+        assert status==200 and '01/03/2099 23:59' in resumed_page
+        get(resumed,'assinar-compromisso.php?id=ext-20',{'csrf':csrf(resumed_page),'response':'yes'})
+        assert db.execute("SELECT response FROM commitment_signers WHERE id='ext-20'").fetchone()[0]=='yes'
+        assert get(client(),'assinar-compromisso.php?t='+ext_token)[0]==403
+        # Immutable extensions and explicit closure cannot be bypassed.
+        try:
+            db.execute('UPDATE commitment_extensions SET deadline=2');raise AssertionError('mutable extension')
+        except sqlite3.IntegrityError: db.rollback()
+        (ROOT/'previews/commitment-admin.html').write_text(commitment_preview(get(admin,'compromissos.php?id='+ext)[1]),encoding='utf-8')
+        get(admin,'compromissos.php?id='+ext,{'csrf':csrf(ext_form),'action':'close','id':ext})
+        extend('2099-04-01T23:59',previous=effective)
+        assert db.execute('SELECT COUNT(*) FROM commitment_extensions').fetchone()[0]==1
+        assert db.execute('SELECT active FROM commitment_campaigns WHERE id=?',(ext,)).fetchone()[0]==0
+        assert db.execute('SELECT * FROM games ORDER BY id').fetchall()==before_games
+        print('OK: 19 responses preserved, five pending links extended, dates/CSRF/permissions/stale forms, audit rollback, original deadline and closure preserved')
         # Old-schema backup must import missing historical signatures after migration.
         old_backup='copa-lago-de-pedra-20990101-020202.sqlite'
         db.execute('VACUUM INTO ?', (str(app/'backups'/old_backup),))
         with sqlite3.connect(app/'backups'/old_backup) as old_db:
+            old_db.execute('DROP TABLE commitment_extensions')
             old_db.execute('ALTER TABLE commitment_signers DROP COLUMN response')
             old_db.execute('ALTER TABLE commitment_signers DROP COLUMN full_name')
             old_db.execute("INSERT INTO commitment_signers(id,campaign_id,player_id,player_name,signature,signed_at) VALUES ('legacy-import','old-import',999,'Historical fixture',?,'2026-11-01T12:00:00Z')",(signature,))
@@ -1094,6 +1151,7 @@ with tempfile.TemporaryDirectory(prefix='copa-audit-http-') as directory:
         get(admin,'backup.php',{'csrf':csrf(backup_form),'action':'restore','backup_name':old_backup})
         assert '<svg' in get(admin,'carta-compromisso.php?id=legacy-import')[1]
         assert get(admin,'carta-compromisso.php?id='+legacy)[1]==legacy_document
+        assert db.execute('SELECT COUNT(*) FROM commitment_extensions').fetchone()[0]==1
         assert db.execute('SELECT full_name FROM commitment_signers WHERE id=?',(sid,)).fetchone()[0]=='Carlos Augusto Corrigido'
         assert db.execute('SELECT response FROM commitment_signers WHERE id=?',signers[1]).fetchone()[0]=='no'
 
@@ -1109,7 +1167,7 @@ with tempfile.TemporaryDirectory(prefix='copa-audit-http-') as directory:
         db.execute("INSERT INTO commitment_campaigns VALUES ('expired-test',99,'Expired test',1,'2000-01-01','Test',1)")
         db.execute("INSERT INTO commitment_signers(id,campaign_id,player_id,player_name,token_hash) VALUES ('expired-signer','expired-test',1,'Ficticio',?)",(hashlib.sha256(expired_token.encode()).hexdigest(),));db.commit()
         assert get(client(),'assinar-compromisso.php?t='+expired_token)[0]==403
-        latest=db.execute('SELECT id FROM commitment_signers WHERE campaign_id=(SELECT id FROM commitment_campaigns WHERE deadline>1 ORDER BY version DESC LIMIT 1) LIMIT 1').fetchone()[0]
+        latest=db.execute('SELECT id FROM commitment_signers WHERE campaign_id=(SELECT id FROM commitment_campaigns WHERE deadline>1 AND active=1 ORDER BY version DESC LIMIT 1) LIMIT 1').fetchone()[0]
         latest_token=letter_link(latest)
         # Safety backup filenames have one-second precision between sequential restores.
         time.sleep(1.05)

@@ -13,6 +13,30 @@ function initialiseCommitments(): void
     db()->exec("CREATE TRIGGER IF NOT EXISTS commitment_campaign_no_delete BEFORE DELETE ON commitment_campaigns BEGIN SELECT RAISE(ABORT,'Carta preservada'); END");
     db()->exec("CREATE TRIGGER IF NOT EXISTS commitment_signed_immutable BEFORE UPDATE ON commitment_signers WHEN OLD.signed_at IS NOT NULL BEGIN SELECT RAISE(ABORT,'Assinatura preservada'); END");
     db()->exec("CREATE TRIGGER IF NOT EXISTS commitment_signer_no_delete BEFORE DELETE ON commitment_signers BEGIN SELECT RAISE(ABORT,'Registro preservado'); END");
+    db()->exec('CREATE TABLE IF NOT EXISTS commitment_extensions(id TEXT PRIMARY KEY,campaign_id TEXT NOT NULL REFERENCES commitment_campaigns(id),deadline INTEGER NOT NULL)');
+    db()->exec("CREATE TRIGGER IF NOT EXISTS commitment_extension_no_update BEFORE UPDATE ON commitment_extensions BEGIN SELECT RAISE(ABORT,'Prorrogação preservada'); END");
+    db()->exec("CREATE TRIGGER IF NOT EXISTS commitment_extension_no_delete BEFORE DELETE ON commitment_extensions BEGIN SELECT RAISE(ABORT,'Prorrogação preservada'); END");
+}
+function commitmentDeadlineSql(): string
+{
+    return 'MAX(c.deadline,COALESCE((SELECT MAX(e.deadline) FROM commitment_extensions e WHERE e.campaign_id=c.id),c.deadline))';
+}
+function commitmentExtend(string $id,string $deadline,string $previous): void
+{
+    commitmentAdmin();
+    $date=DateTimeImmutable::createFromFormat('!Y-m-d\TH:i',$deadline,new DateTimeZone('America/Sao_Paulo'));
+    if (!$date || $date->format('Y-m-d\TH:i')!==$deadline || $date->getTimestamp()<=time()) throw new InvalidArgumentException('Escolha uma data e um horário futuros válidos.');
+    auditedTransaction(static function() use($id,$date,$previous): void {
+        $q=db()->prepare('SELECT c.*,'.commitmentDeadlineSql().' AS current_deadline FROM commitment_campaigns c WHERE c.id=?');$q->execute([$id]);$r=$q->fetch();
+        if (!$r || !$r['active']) throw new InvalidArgumentException('Esta coleta foi encerrada e não pode ser prorrogada.');
+        if ((string)$r['current_deadline']!==$previous) throw new InvalidArgumentException('O prazo foi alterado por outro administrador. Recarregue a página e confira.');
+        if ($date->getTimestamp()<=(int)$r['current_deadline']) throw new InvalidArgumentException('O novo prazo precisa ser posterior ao prazo atual.');
+        $q=db()->prepare('SELECT COUNT(*) FROM commitment_signers s WHERE s.campaign_id=? AND s.signed_at IS NULL AND NOT EXISTS(SELECT 1 FROM withdrawn_players w WHERE w.player_id=s.player_id)');$q->execute([$id]);
+        if (!(int)$q->fetchColumn()) throw new InvalidArgumentException('Não há participantes pendentes nesta coleta.');
+        db()->prepare('INSERT INTO commitment_extensions(id,campaign_id,deadline) VALUES (?,?,?)')->execute([bin2hex(random_bytes(16)),$id,$date->getTimestamp()]);
+        $before=(new DateTimeImmutable('@'.$r['current_deadline']))->setTimezone(new DateTimeZone('America/Sao_Paulo'));
+        auditRecord('Prazo do compromisso prorrogado','Carta '.$id,['prazo'=>$before->format('c')],['prazo'=>$date->format('c'),'versao'=>$r['version']]);
+    });
 }
 function commitmentDefaultText(): string
 {
@@ -44,7 +68,7 @@ function commitmentAdmin(): void
 }
 function commitmentGet(string $id): array
 {
-    $q=db()->prepare('SELECT s.*,c.body,c.version,c.deadline,c.active,c.created_at,c.created_by FROM commitment_signers s JOIN commitment_campaigns c ON c.id=s.campaign_id WHERE s.id=?');$q->execute([$id]);
+    $q=db()->prepare('SELECT s.*,c.body,c.version,'.commitmentDeadlineSql().' AS deadline,c.active,c.created_at,c.created_by FROM commitment_signers s JOIN commitment_campaigns c ON c.id=s.campaign_id WHERE s.id=?');$q->execute([$id]);
     return $q->fetch() ?: throw new InvalidArgumentException('Carta indisponível.');
 }
 function commitmentCreate(string $body,string $deadline): string

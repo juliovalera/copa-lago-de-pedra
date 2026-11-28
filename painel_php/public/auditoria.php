@@ -20,13 +20,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 function details(string $json): string
 {
-    $labels = ['justificativa'=>'Justificativa da correção','login_informado'=>'Login informado','ip'=>'Origem (IP)','tela'=>'Tela de entrada','bloqueado_ate'=>'Bloqueado até (UTC)','nivel'=>'Nível de acesso','placar_a'=>'Gols do jogador A','placar_b'=>'Gols do jogador B','data'=>'Data do jogo','jogador_a'=>'Jogador A','jogador_b'=>'Jogador B','nome'=>'Nome','login'=>'Login','email'=>'E-mail','jogador_id'=>'Vínculo com jogador','ativo'=>'Acesso ativo','senha_definida'=>'Senha definida','link_id'=>'Identificador da súmula','gerado_por'=>'Súmula gerada por','arquivo'=>'Arquivo','seguranca'=>'Cópia de segurança','status'=>'Situação'];
+    $labels = ['prazo'=>'Prazo (horário de São Paulo)','versao'=>'Versão da carta','participantes'=>'Participantes','justificativa'=>'Justificativa da correção','login_informado'=>'Login informado','ip'=>'Origem (IP)','tela'=>'Tela de entrada','bloqueado_ate'=>'Bloqueado até (UTC)','nivel'=>'Nível de acesso','placar_a'=>'Gols do jogador A','placar_b'=>'Gols do jogador B','data'=>'Data do jogo','jogador_a'=>'Jogador A','jogador_b'=>'Jogador B','nome'=>'Nome','login'=>'Login','email'=>'E-mail','jogador_id'=>'Vínculo com jogador','ativo'=>'Acesso ativo','senha_definida'=>'Senha definida','link_id'=>'Identificador da súmula','gerado_por'=>'Súmula gerada por','arquivo'=>'Arquivo','seguranca'=>'Cópia de segurança','status'=>'Situação'];
     $data = json_decode($json, true) ?: [];
     if (!$data) return '<p>Não se aplica.</p>';
     $html = '<dl>';
     foreach ($data as $key=>$value) {
         if (!isset($labels[$key])) continue;
         if ($key === 'ativo' || $key === 'senha_definida') $value = $value ? 'Sim' : 'Não';
+        if ($key === 'prazo' && $value) $value=(new DateTimeImmutable($value))->setTimezone(new DateTimeZone('America/Sao_Paulo'))->format('d/m/Y H:i');
         if ($key === 'data' && $value) $value = date('d/m/Y', strtotime($value));
         $html .= '<dt>' . h($labels[$key]) . '</dt><dd>' . h($value ?? 'Não informado') . '</dd>';
     }
