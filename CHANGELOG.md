@@ -1,3 +1,8 @@
+# 1.93 — 01/12/2026
+
+- Organizar encontro: baixar todas as súmulas pendentes em um PDF, com quatro fichas por folha A4, logos, jogadores, rodada, turno, data e local.
+- Data e local obrigatórios para as súmulas; mesa, horário, árbitro, placares e assinaturas em branco. Geração local, sem alterar jogos ou emitir QR.
+
 # 1.92 — 28/11/2026
 
 - Resumo visual do compromisso com três cartões e barra de participação.

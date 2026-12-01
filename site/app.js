@@ -450,6 +450,7 @@
     $('#meeting-games').innerHTML=games.map(g=>`<li><strong>${escape(g.a)} \u00d7 ${escape(g.b)}</strong><br>${meetingTurn(g.turn)} \u00b7 Rodada ${g.round}</li>`).join('');
     $('#meeting-share').disabled=games.length===0;
     $('#meeting-pdf').disabled=games.length===0 || meetingPdfBusy;
+    $('#meeting-sheets').disabled=games.length===0 || meetingPdfBusy;
   }
   $('#organize-meeting').addEventListener('click',()=>{
     $('#meeting-form').reset();
@@ -466,27 +467,38 @@
     if(shareReturnFocus?.id==='meeting-share') {shareParts=[];$('#share-games-text').value='';$('#share-games-open').removeAttribute('href');}
     $('#organize-meeting').focus();
   });
-  $('#meeting-pdf').addEventListener('click',async()=>{
-    if(meetingPdfBusy || !$('#meeting-form').reportValidity()) return;
+  async function generateMeetingPdf(sheets=false) {
+    if(meetingPdfBusy) return;
+    if(sheets) {
+      for(const [selector,message] of [['#meeting-date','Informe a data do encontro para gerar as súmulas.'],['#meeting-location','Informe o local do encontro para gerar as súmulas.']]) {
+        const field=$(selector);
+        if(!field.value.trim() || !field.validity.valid) {
+          field.closest('details').open=true;field.setCustomValidity(message);field.reportValidity();field.focus();field.setCustomValidity('');return;
+        }
+      }
+    }
+    if(!$('#meeting-form').reportValidity()) return;
     const {selected,games}=meetingSelection();if(!games.length)return;
     clearMeetingPdf();const revision=meetingPdfRevision;
     const details=[];
     if($('#meeting-date').value)details.push('Data: '+formatGameDate($('#meeting-date').value));
     if($('#meeting-time').value)details.push('Horário: '+$('#meeting-time').value);
     if($('#meeting-location').value.trim())details.push('Local: '+$('#meeting-location').value.trim());
-    const report={players:selected.map(p=>({name:p.name})),games:games.map(g=>({...g})),details,turn:$('#meeting-turn').selectedOptions[0].textContent,generated:new Date().toLocaleString('pt-BR')};
-    meetingPdfBusy=true;renderMeeting();$('#meeting-pdf-status').textContent='Preparando o relatório. Aguarde...';
+    const report={date:formatGameDate($('#meeting-date').value),location:$('#meeting-location').value.trim(),players:selected.map(p=>({name:p.name})),games:games.map(g=>({...g})),details,turn:$('#meeting-turn').selectedOptions[0].textContent,generated:new Date().toLocaleString('pt-BR')};
+    meetingPdfBusy=true;renderMeeting();$('#meeting-pdf-status').textContent=sheets?'Preparando as súmulas. Aguarde...':'Preparando o relatório. Aguarde...';
     try {
-      const blob=await window.copaMeetingPdf(report);
+      const blob=await (sheets?window.copaMeetingSheetsPdf(report):window.copaMeetingPdf(report));
       if(revision!==meetingPdfRevision || !meetingDialog.open)return;
       meetingPdfUrl=URL.createObjectURL(blob);
-      const link=$('#meeting-pdf-download');link.href=meetingPdfUrl;link.download='encontro-copa-lago-de-pedra.pdf';
+      const link=$('#meeting-pdf-download');link.href=meetingPdfUrl;link.download=sheets?'sumulas-encontro-copa-lago-de-pedra.pdf':'encontro-copa-lago-de-pedra.pdf';
       $('#meeting-pdf-print').href=meetingPdfUrl;$('#meeting-pdf-ready').hidden=false;
       $('#meeting-pdf-status').textContent='PDF preparado. Se o download não iniciar, toque em Salvar PDF preparado.';link.click();
     } catch {
       if(revision===meetingPdfRevision && meetingDialog.open)$('#meeting-pdf-status').textContent='Não foi possível gerar o PDF. Confira sua conexão e tente novamente. Sua seleção foi mantida.';
     } finally {meetingPdfBusy=false;if(meetingDialog.open)renderMeeting();}
-  });
+  }
+  $('#meeting-pdf').addEventListener('click',()=>generateMeetingPdf());
+  $('#meeting-sheets').addEventListener('click',()=>generateMeetingPdf(true));
   $('#meeting-share').addEventListener('click',()=>{
     if(!$('#meeting-form').reportValidity()) return;
     const {selected,games}=meetingSelection();if(!games.length)return;

@@ -216,7 +216,7 @@ try:
         assert js("document.activeElement.id==='meeting-share'")
         for width in [320,390,768,1280]:
             call('Emulation.setDeviceMetricsOverride',dict(width=width,height=900,deviceScaleFactor=1,mobile=False))
-            assert js("document.querySelector('#meeting-dialog').scrollWidth<=document.querySelector('#meeting-dialog').clientWidth"),width
+            assert js("document.querySelector('#meeting-dialog').scrollWidth<=document.querySelector('#meeting-dialog').clientWidth"),(width,js("[...document.querySelectorAll('#meeting-dialog *')].filter(e=>e.getBoundingClientRect().right>innerWidth).map(e=>[e.tagName,e.id,e.className,e.getBoundingClientRect().width])"))
         if '--meeting-pdf' in sys.argv:
             js("window.stubFetch=window.fetch;window.fetch=window.nativeFetch;new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='/painel_php/public/export.js';s.onload=resolve;s.onerror=reject;document.head.append(s)})")
             js("const pdfOriginal=window.copaMeetingPdf;window.copaMeetingPdf=async r=>{try{return await pdfOriginal(r)}catch(e){window.pdfTestError=e.stack;throw e}}")
@@ -255,6 +255,41 @@ try:
                                 x0,y0,x1,y1=span['bbox']
                                 assert x0>=30 and x1<=page.rect.width-30 and y0>=15 and y1<page.rect.height-15,(page.number,span)
                     if page.number==2:page.get_pixmap().save(str(ROOT/'previews/meeting-long.png'))
+            # Compact sheets: required details, four per A4, exact remainder and blank time.
+            js("document.querySelector('#meeting-date').value='';document.querySelector('#meeting-sheets').click()")
+            assert js("document.activeElement.id==='meeting-date'")
+            js("document.querySelector('#meeting-date').value='2026-12-01';document.querySelector('#meeting-location').value='   ';document.querySelector('#meeting-sheets').click()")
+            assert js("document.activeElement.id==='meeting-location'")
+            js("document.querySelector('#meeting-location').value='Clube do encontro';document.querySelector('#meeting-sheets').click()")
+            for _ in range(120):
+                if not js("document.querySelector('#meeting-sheets').disabled"):break
+                time.sleep(.2)
+            assert js("!document.querySelector('#meeting-pdf-ready').hidden && document.querySelector('#meeting-pdf-download').download.startsWith('sumulas-')"),js("document.querySelector('#meeting-pdf-status').textContent")
+            encoded=js("(async()=>{const b=await(await fetch(document.querySelector('#meeting-pdf-download').href)).blob();return await new Promise(resolve=>{const r=new FileReader();r.onload=()=>resolve(r.result.split(',')[1]);r.readAsDataURL(b)})})()")
+            raw=base64.b64decode(encoded);(ROOT/'previews/meeting-sheets.pdf').write_bytes(raw)
+            with fitz.open(stream=raw,filetype='pdf') as pdf:
+                assert len(pdf)==1,len(pdf)
+                text=pdf[0].get_text()
+                assert text.count('I COPA LAGO DE PEDRA')==4 and '14:30' not in text
+                assert text.count('01/12/2026')==4 and text.count('Clube do encontro')==4
+                pdf[0].get_pixmap(matrix=fitz.Matrix(1.5,1.5)).save(str(ROOT/'previews/meeting-sheets.png'))
+            # Five games, including long names/local, must occupy two pages with one last card.
+            encoded=js("(async()=>{const report={date:'01/12/2026',location:'Local do encontro com nome bastante comprido para verificar o preenchimento correto sem sobrepor campos da ficha compacta',games:Array.from({length:5},(_,i)=>({round:i+1,game:i+1,turn:i%2+1,a:'Alexandre Antonio de Albuquerque e Silva Junior Participante Ficticio com Nome Longo para Testar',b:'Outro participante ficticio'}))};const b=await copaMeetingSheetsPdf(report);return await new Promise(resolve=>{const r=new FileReader();r.onload=()=>resolve(r.result.split(',')[1]);r.readAsDataURL(b)})})()")
+            with fitz.open(stream=base64.b64decode(encoded),filetype='pdf') as pdf:
+                assert len(pdf)==2,len(pdf)
+                assert [p.get_text().count('I COPA LAGO DE PEDRA') for p in pdf]==[4,1]
+                for page in pdf:
+                    for block in page.get_text('blocks'):
+                        if not block[4].strip():continue
+                        assert block[0]>=18 and block[2]<=page.rect.width-17 and block[1]>=18 and block[3]<page.rect.height-17,block
+                    page.get_pixmap(matrix=fitz.Matrix(1.5,1.5)).save(str(ROOT/f'previews/meeting-sheets-long-{page.number+1}.png'))
+            js("document.querySelector('#meeting-location').dispatchEvent(new Event('input',{bubbles:true}))")
+            assert js("document.querySelector('#meeting-pdf-ready').hidden && !document.querySelector('#meeting-pdf-download').hasAttribute('href')")
+            js("window.realSheets=copaMeetingSheetsPdf;window.copaMeetingSheetsPdf=()=>new Promise(resolve=>window.resolveSheets=resolve);document.querySelector('#meeting-sheets').click()")
+            js("document.querySelector('#meeting-location').dispatchEvent(new Event('input',{bubbles:true}));window.resolveSheets(new Blob(['stale']));")
+            time.sleep(.1)
+            assert js("document.querySelector('#meeting-pdf-ready').hidden")
+            js("window.copaMeetingSheetsPdf=window.realSheets")
             js("window.fetch=window.stubFetch")
             print('OK: encounter PDF with logos, all selected matches, turns, optional details, three pages, invalidation and retry')
         js("document.querySelector('#meeting-close').click()")
