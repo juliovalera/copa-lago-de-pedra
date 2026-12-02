@@ -81,20 +81,25 @@
       const rules=[{type:'rect',x,y,w:width,h:height,lineWidth:0.6,lineColor:'#718c80'},line(8,46,width-8,46),line(8,105,width-8,105),line(40,126,124,126),line(174,126,width-8,126),line(52,146,width-8,146)];
       for(const dy of [215,236,257,278])rules.push(line(8,dy,width-8,dy));
       rules.push(line(122,215,122,278),line(196,215,196,278),line(8,308,width-8,308),line(8,324,width-8,324),line(8,352,132,352),line(142,352,width-8,352),line(60,383,width-60,383));
+      nodes.push({canvas:[
+        {type:'rect',x:x+4,y:y+63,w:width-8,h:50,color:'#eeeeee',lineWidth:0},
+        {type:'rect',x:x+4,y:y+163,w:132,h:37,color:'#eeeeee',lineWidth:0},
+        {type:'rect',x:x+138,y:y+163,w:width-142,h:37,color:'#eeeeee',lineWidth:0}
+      ],absolutePosition:{x:0,y:0}});
       nodes.push({canvas:rules,absolutePosition:{x:0,y:0}});
       nodes.push({image:'copa',fit:[30,35],absolutePosition:{x:x+8,y:y+7}},{image:'liga',fit:[30,35],absolutePosition:{x:x+width-38,y:y+7}});
       text('I COPA LAGO DE PEDRA',43,8,9.5,{width:width-86,alignment:'center',bold:true});
       text('FUTEBOL DE BOTÃO',43,22,8,{width:width-86,alignment:'center'});
       text('SÚMULA DE PARTIDA - REGRA 12 TOQUES',8,50,8.5,{bold:true});
-      text(`Rodada ${game.round} · Jogo ${game.game} · ${Number(game.turn)===1?'1º turno':'2º turno (returno)'}`,8,65,9,{bold:true});
-      text('Data: '+report.date,8,79,9.5,{bold:true});
+      text(`Rodada ${game.round} · Jogo ${game.game} · ${Number(game.turn)===1?'1º turno':'2º turno (returno)'}`,8,65,10,{bold:true,color:'#111111'});
+      text('Data: '+report.date,8,79,11,{bold:true,color:'#111111'});
       // The location uses its own two-line area; long names keep their full text.
-      text('Local: '+report.location,8,92,fitText('Local: '+report.location,width-16,21,8.5),{width:width-16});
+      text('Local: '+report.location,8,92,fitText('Local: '+report.location,width-16,21,10),{width:width-16,bold:true,color:'#111111'});
       // Give long locations three lines without touching the handwritten fields.
       rules[2]=line(8,114,width-8,114);
       text('Mesa:',8,118,9);text('Horário:',136,118,9);text('Árbitro:',8,138,9);
       text('JOGADOR A',8,153,8,{bold:true});text('JOGADOR B',142,153,8,{bold:true});
-      text(game.a,8,166,fitText(game.a,124,34,10),{width:124,bold:true,lineHeight:1.05});text(game.b,142,166,fitText(game.b,width-150,34,10),{width:width-150,bold:true,lineHeight:1.05});
+      text(game.a,8,166,fitText(game.a,124,34,12),{width:124,bold:true,color:'#111111',lineHeight:1.05});text(game.b,142,166,fitText(game.b,width-150,34,12),{width:width-150,bold:true,color:'#111111',lineHeight:1.05});
       text('REGISTRO',12,203,8,{bold:true});text('GOLS A',132,203,8,{bold:true});text('GOLS B',206,203,8,{bold:true});
       text('1º tempo',12,220,9);text('2º tempo',12,241,9);text('PLACAR FINAL',12,262,9,{bold:true});
       text('OBSERVAÇÕES:',8,283,8,{bold:true});
