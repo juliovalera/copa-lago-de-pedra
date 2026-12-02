@@ -477,7 +477,7 @@
         }
       }
     }
-    if(!$('#meeting-form').reportValidity()) return;
+    if(!sheets && !$('#meeting-form').reportValidity()) return;
     const {selected,games}=meetingSelection();if(!games.length)return;
     clearMeetingPdf();const revision=meetingPdfRevision;
     const details=[];

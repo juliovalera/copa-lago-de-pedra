@@ -260,11 +260,13 @@ try:
             assert js("document.activeElement.id==='meeting-date'")
             js("document.querySelector('#meeting-date').value='2026-12-01';document.querySelector('#meeting-location').value='   ';document.querySelector('#meeting-sheets').click()")
             assert js("document.activeElement.id==='meeting-location'")
-            js("document.querySelector('#meeting-location').value='Clube do encontro';document.querySelector('#meeting-sheets').click()")
+            assert js("document.querySelector('#meeting-time').closest('details')!==document.querySelector('#meeting-date').closest('details')")
+            js("document.querySelector('#meeting-time').value='';document.querySelector('#meeting-time').setCustomValidity('Incomplete time');document.querySelector('#meeting-location').value='Clube do encontro';document.querySelector('#meeting-sheets').click()")
             for _ in range(120):
                 if not js("document.querySelector('#meeting-sheets').disabled"):break
                 time.sleep(.2)
             assert js("!document.querySelector('#meeting-pdf-ready').hidden && document.querySelector('#meeting-pdf-download').download.startsWith('sumulas-')"),js("document.querySelector('#meeting-pdf-status').textContent")
+            js("document.querySelector('#meeting-time').setCustomValidity('')")
             encoded=js("(async()=>{const b=await(await fetch(document.querySelector('#meeting-pdf-download').href)).blob();return await new Promise(resolve=>{const r=new FileReader();r.onload=()=>resolve(r.result.split(',')[1]);r.readAsDataURL(b)})})()")
             raw=base64.b64decode(encoded);(ROOT/'previews/meeting-sheets.pdf').write_bytes(raw)
             with fitz.open(stream=raw,filetype='pdf') as pdf:

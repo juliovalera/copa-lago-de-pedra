@@ -1,3 +1,7 @@
+# 1.94 — 01/12/2026
+
+- Organizar encontro: data e local das súmulas separados do horário opcional para divulgação. A geração das súmulas ignora o campo de horário, inclusive se estiver incompleto.
+
 # 1.93 — 01/12/2026
 
 - Organizar encontro: baixar todas as súmulas pendentes em um PDF, com quatro fichas por folha A4, logos, jogadores, rodada, turno, data e local.
