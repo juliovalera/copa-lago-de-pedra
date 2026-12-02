@@ -256,8 +256,11 @@ try:
                                 assert x0>=30 and x1<=page.rect.width-30 and y0>=15 and y1<page.rect.height-15,(page.number,span)
                     if page.number==2:page.get_pixmap().save(str(ROOT/'previews/meeting-long.png'))
             # Compact sheets: required details, four per A4, exact remainder and blank time.
-            js("document.querySelector('#meeting-date').value='';document.querySelector('#meeting-sheets').click()")
+            js("document.querySelector('#meeting-date').value='';document.querySelector('#meeting-location').value='';document.querySelector('#meeting-sheets').click()")
             assert js("document.activeElement.id==='meeting-date'")
+            assert js("['date','location'].every(id=>{const f=document.querySelector('#meeting-'+id);return f.getAttribute('aria-invalid')==='true' && !document.querySelector('#meeting-'+id+'-error').hidden && f.closest('details').open})")
+            js("document.querySelector('#meeting-date').value='2026-12-01';document.querySelector('#meeting-date').dispatchEvent(new Event('input',{bubbles:true}))")
+            assert js("!document.querySelector('#meeting-date').hasAttribute('aria-invalid') && document.querySelector('#meeting-date-error').hidden && document.querySelector('#meeting-location').getAttribute('aria-invalid')==='true'")
             js("document.querySelector('#meeting-date').value='2026-12-01';document.querySelector('#meeting-location').value='   ';document.querySelector('#meeting-sheets').click()")
             assert js("document.activeElement.id==='meeting-location'")
             assert js("document.querySelector('#meeting-time').closest('details')!==document.querySelector('#meeting-date').closest('details')")
@@ -266,6 +269,7 @@ try:
                 if not js("document.querySelector('#meeting-sheets').disabled"):break
                 time.sleep(.2)
             assert js("!document.querySelector('#meeting-pdf-ready').hidden && document.querySelector('#meeting-pdf-download').download.startsWith('sumulas-')"),js("document.querySelector('#meeting-pdf-status').textContent")
+            assert js("['date','location'].every(id=>!document.querySelector('#meeting-'+id).hasAttribute('aria-invalid') && document.querySelector('#meeting-'+id+'-error').hidden)")
             js("document.querySelector('#meeting-time').setCustomValidity('')")
             encoded=js("(async()=>{const b=await(await fetch(document.querySelector('#meeting-pdf-download').href)).blob();return await new Promise(resolve=>{const r=new FileReader();r.onload=()=>resolve(r.result.split(',')[1]);r.readAsDataURL(b)})})()")
             raw=base64.b64decode(encoded);(ROOT/'previews/meeting-sheets.pdf').write_bytes(raw)

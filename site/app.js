@@ -427,6 +427,19 @@
   }
   const meetingDialog=$('#meeting-dialog');
   let meetingPdfUrl=null, meetingPdfRevision=0, meetingPdfBusy=false;
+  const meetingSheetFields=['#meeting-date','#meeting-location'];
+  function setMeetingFieldError(field,invalid) {
+    const message=$('#'+field.id+'-error');
+    message.hidden=!invalid;
+    if(invalid)field.setAttribute('aria-invalid','true');
+    else field.removeAttribute('aria-invalid');
+  }
+  function resetMeetingFieldErrors() {
+    meetingSheetFields.forEach(selector=>setMeetingFieldError($(selector),false));
+  }
+  function meetingFieldInvalid(field) {
+    return !field.value.trim() || !field.validity.valid;
+  }
   function clearMeetingPdf() {
     meetingPdfRevision++;
     if(meetingPdfUrl) URL.revokeObjectURL(meetingPdfUrl);
@@ -454,15 +467,20 @@
   }
   $('#organize-meeting').addEventListener('click',()=>{
     $('#meeting-form').reset();
+    resetMeetingFieldErrors();
     $('#meeting-players').innerHTML=[...players].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')).map(p=>`<label><input type="checkbox" value="${escape(p.id)}"> <span>${escape(p.name)}</span></label>`).join('');
     renderMeeting();meetingDialog.showModal();meetingDialog.scrollTop=0;
   });
   $('#meeting-form').addEventListener('submit',event=>event.preventDefault());
+  for(const eventName of ['input','change'])$('#meeting-form').addEventListener(eventName,event=>{
+    if(meetingSheetFields.includes('#'+event.target.id) && event.target.hasAttribute('aria-invalid'))setMeetingFieldError(event.target,meetingFieldInvalid(event.target));
+  });
   $('#meeting-form').addEventListener('input',()=>{clearMeetingPdf();renderMeeting();});
   $('#meeting-form').addEventListener('change',()=>{clearMeetingPdf();renderMeeting();});
   $('#meeting-close').addEventListener('click',()=>meetingDialog.close());
   meetingDialog.addEventListener('close',()=>{
     clearMeetingPdf();
+    resetMeetingFieldErrors();
     $('#meeting-form').reset();$('#meeting-players').replaceChildren();$('#meeting-games').replaceChildren();$('#meeting-counts').replaceChildren();$('#meeting-summary').textContent='';
     if(shareReturnFocus?.id==='meeting-share') {shareParts=[];$('#share-games-text').value='';$('#share-games-open').removeAttribute('href');}
     $('#organize-meeting').focus();
@@ -470,11 +488,16 @@
   async function generateMeetingPdf(sheets=false) {
     if(meetingPdfBusy) return;
     if(sheets) {
-      for(const [selector,message] of [['#meeting-date','Informe a data do encontro para gerar as súmulas.'],['#meeting-location','Informe o local do encontro para gerar as súmulas.']]) {
-        const field=$(selector);
-        if(!field.value.trim() || !field.validity.valid) {
-          field.closest('details').open=true;field.setCustomValidity(message);field.reportValidity();field.focus();field.setCustomValidity('');return;
-        }
+      const invalidFields=meetingSheetFields.map(selector=>$(selector)).filter(field=>{
+        const invalid=meetingFieldInvalid(field);setMeetingFieldError(field,invalid);return invalid;
+      });
+      if(invalidFields.length) {
+        clearMeetingPdf();
+        $('#meeting-pdf-status').textContent='Confira os campos destacados para gerar as súmulas.';
+        invalidFields[0].closest('details').open=true;
+        invalidFields[0].focus();
+        invalidFields[0].scrollIntoView({block:'center',behavior:'auto'});
+        return;
       }
     }
     if(!sheets && !$('#meeting-form').reportValidity()) return;

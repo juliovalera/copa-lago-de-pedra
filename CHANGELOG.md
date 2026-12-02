@@ -1,3 +1,7 @@
+# 1.96 — 01/12/2026
+
+- Súmulas do encontro: data e local ausentes ou inválidos recebem destaque e mensagem junto ao campo. A seção abre e o foco vai ao primeiro campo pendente, sem perder os dados. Avisos desaparecem conforme a correção.
+
 # 1.95 — 01/12/2026
 
 - Súmulas do encontro: dados preenchidos em negrito, com fonte maior e fundo cinza claro; campos manuscritos preservados em branco e quatro fichas por A4. Nomes e locais longos continuam completos com ajuste de fonte.
