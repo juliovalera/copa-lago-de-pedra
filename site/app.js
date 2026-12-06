@@ -55,12 +55,6 @@
   let toastTimer;
   let players = data.players;
   function renderSummary() {
-  let withdrawalNote = $('#withdrawal-note');
-  if (!withdrawalNote) { withdrawalNote=document.createElement('div');withdrawalNote.id='withdrawal-note';$('#summary').after(withdrawalNote); }
-  const withdrawn=data.withdrawnPlayers || [], excluded=data.excludedGames || [];
-  withdrawalNote.hidden=!withdrawn.length;
-  withdrawalNote.innerHTML=withdrawn.length ? `<details><summary>Abandonos: ${withdrawn.map(p=>escape(p.name)).join(', ')} · ${excluded.length} jogos fora dos cálculos</summary><p>Os participantes retirados por abandono estão fora da classificação. Seus confrontos não contam nos pontos, gols, artilharia, evolução ou progresso. Resultados originais preservados abaixo.</p><ul>${excluded.map(g=>`<li>Rodada ${g.round} · ${g.turn===1?'Turno':'Returno'} · ${escape(g.a)} × ${escape(g.b)}: <strong>${g.status==='annulled'?'Anulado':'Cancelado'} por abandono</strong>${g.status==='annulled'?` — original ${g.scoreA} × ${g.scoreB}, ${escape(g.playedAt || 'sem data')}`:''}</li>`).join('')}</ul></details>` : '';
-
   const leader = [...players].sort((a,b) => a.position-b.position)[0] || {name:'Sem participantes ativos',points:0};
   const scorers = [...players].sort((a,b) => b.goalsFor-a.goalsFor || a.position-b.position);
   const bestScorers = scorers.filter(p => p.goalsFor === (scorers[0]?.goalsFor || 0));
@@ -316,7 +310,7 @@
   const turn=pendingFirst?1:pendingSecond?2:null;
   const remaining=turn===1?pendingFirst:pendingSecond;
   const headline=turn ? `${remaining===1?'Falta':'Faltam'} <span class="turn-pending-number">${remaining}</span> ${remaining===1?'jogo':'jogos'} para concluir ${turn===1?'o 1º turno':'o returno'}` : totalGames?'Todos os jogos têm resultado registrado!':'Nenhum jogo previsto no momento.';
-  $('#games-summary').insertAdjacentHTML('beforeend',`<div class="turn-pending"><div><strong class="turn-pending-title">${headline}</strong><p class="competition-progress-note">Contagem baseada nos resultados registrados, sem os jogos excluídos por abandono.</p></div>${turn?`<button type="button" class="primary" data-progress-turn="${turn}">Ver jogos pendentes</button>`:''}</div>`);
+  $('#games-summary').insertAdjacentHTML('beforeend',`<div class="turn-pending"><div><strong class="turn-pending-title">${headline}</strong><p class="competition-progress-note">Contagem baseada nos jogos válidos e nos resultados registrados.</p></div>${turn?`<button type="button" class="primary" data-progress-turn="${turn}">Ver jogos pendentes</button>`:''}</div>`);
   }
   renderProgress();
   $('#games-summary').addEventListener('click',event=>{
@@ -637,7 +631,7 @@
     const status = $('#refresh-status'), button = $('#refresh-now');
     const protectedView = () => document.hidden || !!$('dialog[open]') ||
       !!document.activeElement?.matches('input, select, textarea, #ranking-body button, #games-list button') ||
-      !!$('#games-list [aria-expanded="true"]') || !!$('#withdrawal-note details[open]');
+      !!$('#games-list [aria-expanded="true"]');
     function replaceOptions(select, options, selected) {
       select.innerHTML = options;
       if ([...select.options].some(o => o.value === selected)) select.value = selected;

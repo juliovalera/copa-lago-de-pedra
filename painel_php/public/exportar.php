@@ -16,7 +16,7 @@ try {
     initialiseDatabase();
     // Both sheets must describe the same database snapshot.
     db()->beginTransaction();
-    $data=publicData();
+    $data=publicWebsiteData();
     $generated=new DateTimeImmutable('now',new DateTimeZone(config()['timezone']));
     db()->commit();
     if ($format==='pdf') {

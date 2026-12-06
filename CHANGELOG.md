@@ -1,3 +1,8 @@
+# 1.98 — 06/12/2026
+
+- Detalhes de abandonos restritos ao painel administrativo: quadro removido da área pública, dados administrativos omitidos do JavaScript/JSON público e das exportações públicas.
+- Texto neutro no progresso. Cálculos, relatórios administrativos, histórico e restauração preservados.
+
 # 1.97 — 06/12/2026
 
 - Progresso do campeonato destaca quantos jogos faltam no primeiro turno com pendências, passando automaticamente ao returno quando o primeiro terminar. Considera jogos válidos, independentemente dos filtros.

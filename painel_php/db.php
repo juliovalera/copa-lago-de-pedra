@@ -278,6 +278,14 @@ function saveRefereeResult(string $token, int $scoreA, int $scoreB): void
     }
 }
 
+// Public responses retain the calculated standings, without administrative history.
+function publicWebsiteData(): array
+{
+    $data = publicData();
+    unset($data['withdrawnPlayers'], $data['excludedGames']);
+    return $data;
+}
+
 function publicData(?array $withdrawn = null): array
 {
     $withdrawn ??= withdrawnIds();

@@ -29,6 +29,11 @@ try {
     $mail=[];
     $id=withdrawalApply([1],'',$p['hash'],'Decision approved');
     $data=publicData(); check(count($data['games'])===6 && count($data['excludedGames'])===6 && $data['totals']['points']===6,'math after one withdrawal');
+    $website=publicWebsiteData(); $expected=$data;
+    unset($expected['withdrawnPlayers'],$expected['excludedGames']);
+    check($website===$expected,'public data hides only administrative details, with identical calculations');
+    check(!str_contains(json_encode($website),'Ficticio 1'),'retired name absent from public data');
+    check(!empty($data['withdrawnPlayers']) && !empty($data['excludedGames']),'administrative details preserved');
     check($data['playedGames']===2 && $data['pendingGames']===4,'progress');
     check(count($mail)===5 && count(array_unique(array_column($mail,0)))===5,'one message per recipient');
     check(validRefereeLink($link['token'])===null,'QR blocked');
