@@ -1,3 +1,8 @@
+# 1.97 — 06/12/2026
+
+- Progresso do campeonato destaca quantos jogos faltam no primeiro turno com pendências, passando automaticamente ao returno quando o primeiro terminar. Considera jogos válidos, independentemente dos filtros.
+- Ver jogos pendentes limpa os filtros anteriores e mostra todas as partidas sem resultado do turno indicado. Contagem acompanha a atualização automática; ao concluir ambos, informa que todos têm resultado.
+
 # 1.96 — 01/12/2026
 
 - Súmulas do encontro: data e local ausentes ou inválidos recebem destaque e mensagem junto ao campo. A seção abre e o foco vai ao primeiro campo pendente, sem perder os dados. Avisos desaparecem conforme a correção.

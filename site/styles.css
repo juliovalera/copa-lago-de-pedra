@@ -96,3 +96,5 @@ a.secondary{display:inline-flex;align-items:center;text-decoration:none;min-heig
 #meeting-dialog .dialog-actions button,#meeting-dialog .dialog-actions a{flex:1 1 200px;overflow-wrap:anywhere}
 
 #meeting-dialog input[aria-invalid="true"]{border:2px solid #a32620;background:#fff4f2}#meeting-dialog .meeting-field-error{display:block;color:#a32620;font-weight:700;font-size:.9em;margin-top:6px}#meeting-dialog .meeting-field-error[hidden]{display:none}
+
+.turn-pending{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:18px;padding:18px;background:#fff;border:1px solid #b5c9a7;border-left:5px solid #123e32;border-radius:10px}.turn-pending>div{flex:1 1 250px;min-width:0}.turn-pending-title{display:block;font-size:1.15em;color:#123e32;line-height:1.5}.turn-pending-number{font-size:1.55em;font-weight:800}.turn-pending button{white-space:normal;max-width:100%;min-height:44px}

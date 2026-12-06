@@ -192,6 +192,32 @@ try:
         (ROOT/'previews/progress.png').write_bytes(base64.b64decode(call('Page.captureScreenshot')['data']))
         print('OK: progress 0/100/13.1 percent, empty championship, accessible native progress and unaffected by filters')
 
+        # Turn milestone: first leg takes priority, then return leg, completed and empty.
+        for first,second,expected_turn in [(2,3,'1'),(0,3,'2'),(0,1,'2'),(0,0,None)]:
+            scenario=copy.deepcopy(fixture)
+            scenario['games']=[dict(id=str(i),game=i,round=1 if turn==1 else 26,turn=turn,a='Ana <Teste>',b='Bruno',status=status,scoreA=0,scoreB=0,playedAt='2026-10-08') for i,(turn,status) in enumerate([(1,'played'),(2,'played')]+[(1,'pending')]*first+[(2,'pending')]*second)]
+            scenario['excludedGames']=[dict(turn=1,status='cancelled')]*5
+            scenario_html=re.sub(r'<script>window.COPA_DATA=.*?;</script>',lambda m:'<script>window.COPA_DATA='+json.dumps(scenario).replace('<',r'\u003c')+';</script>',html)
+            (ROOT/'previews/progress-test.html').write_text(scenario_html,encoding='utf-8')
+            call('Page.navigate',dict(url=base+f'/previews/progress-test.html?first={first}&second={second}#jogos'));time.sleep(.3)
+            assert js("document.querySelector('[data-progress-turn]')?.dataset.progressTurn || null")==expected_turn
+            if expected_turn:
+                expected=first or second
+                assert js("document.querySelector('.turn-pending-number').textContent")==str(expected)
+                assert ('Falta ' if expected==1 else 'Faltam ') in js("document.querySelector('.turn-pending-title').textContent")
+                js("document.querySelector('#game-player').value='Bruno';document.querySelector('#game-round').value='1';document.querySelector('#game-date').value='2026-10-08';document.querySelector('#game-status').value='played';document.querySelector('#game-status').dispatchEvent(new Event('change'));document.querySelector('[data-progress-turn]').click()")
+                assert js("['#game-player','#game-opponent','#game-round','#game-date'].every(id=>document.querySelector(id).value==='') && document.querySelector('#game-status').value==='pending'")
+                assert js("document.querySelector('#game-turn').value")==expected_turn
+                assert js("document.querySelectorAll('#games-list .game-card').length")==expected
+                assert js("document.querySelector('.turn-pending-number').textContent")==str(expected)
+                assert js('document.documentElement.scrollWidth<=innerWidth')
+                if first==2:
+                    js("document.querySelector('#games-summary').scrollIntoView()")
+                    (ROOT/'previews/turn-progress.png').write_bytes(base64.b64decode(call('Page.captureScreenshot')['data']))
+            else:
+                assert 'Todos os jogos' in js("document.querySelector('.turn-pending-title').textContent")
+        print('OK: pending first/return legs, singular, completed, excluded games, filter reset and mobile milestone')
+
         scenario=copy.deepcopy(fixture)
         scenario['games']=[dict(id=str(i),game=i,round=1,turn=turn,a=a,b=b,status=status,scoreA=0,scoreB=0,playedAt='2026-10-08') for i,(a,b,turn,status) in enumerate([
             ('Ana <Teste>','Bruno',1,'pending'),('Bruno','Ana <Teste>',2,'pending'),

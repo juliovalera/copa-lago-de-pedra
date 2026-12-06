@@ -311,8 +311,23 @@
   const progressPercent = totalGames ? completedGames / totalGames * 100 : 0;
   const progressLabel = progressPercent.toLocaleString('pt-BR', {maximumFractionDigits: 1}) + '%';
   $('#games-summary').innerHTML = `<div class="competition-progress-heading"><label for="competition-progress">Progresso do campeonato</label><strong>${progressLabel}</strong></div><progress id="competition-progress" max="${totalGames || 1}" value="${completedGames}" aria-valuetext="${progressLabel}: ${completedGames} de ${totalGames} jogos com resultado">${progressLabel}</progress><div>${totalGames} jogos previstos · ${completedGames} com resultado · ${totalGames-completedGames} sem resultado</div><p class="competition-progress-note">Baseado nos resultados registrados de todo o campeonato, independentemente dos filtros.</p>`;
+  const pendingFirst=data.games.filter(g=>g.status==='pending' && Number(g.turn)===1).length;
+  const pendingSecond=data.games.filter(g=>g.status==='pending' && Number(g.turn)===2).length;
+  const turn=pendingFirst?1:pendingSecond?2:null;
+  const remaining=turn===1?pendingFirst:pendingSecond;
+  const headline=turn ? `${remaining===1?'Falta':'Faltam'} <span class="turn-pending-number">${remaining}</span> ${remaining===1?'jogo':'jogos'} para concluir ${turn===1?'o 1º turno':'o returno'}` : totalGames?'Todos os jogos têm resultado registrado!':'Nenhum jogo previsto no momento.';
+  $('#games-summary').insertAdjacentHTML('beforeend',`<div class="turn-pending"><div><strong class="turn-pending-title">${headline}</strong><p class="competition-progress-note">Contagem baseada nos resultados registrados, sem os jogos excluídos por abandono.</p></div>${turn?`<button type="button" class="primary" data-progress-turn="${turn}">Ver jogos pendentes</button>`:''}</div>`);
   }
   renderProgress();
+  $('#games-summary').addEventListener('click',event=>{
+    const button=event.target.closest('[data-progress-turn]');
+    if(!button)return;
+    ['#game-player','#game-opponent','#game-round','#game-date'].forEach(id=>$(id).value='');
+    $('#game-turn').value=button.dataset.progressTurn;
+    $('#game-status').value='pending';
+    syncGamePlayers();syncGameRounds();gamePage=1;renderGames();
+    const count=$('#games-count');count.tabIndex=-1;count.focus();count.scrollIntoView({block:'center'});
+  });
   $('#game-player').insertAdjacentHTML('beforeend', [...players].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')).map(p=>`<option value="${escape(p.name)}">${escape(p.name)}</option>`).join(''));
   $('#game-opponent').insertAdjacentHTML('beforeend', [...$('#game-player').options].slice(1).map(o=>o.outerHTML).join(''));
   function syncGamePlayers() {
