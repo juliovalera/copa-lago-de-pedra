@@ -1,3 +1,8 @@
+# 1.99 — 06/12/2026
+
+- Faixa de festas pública: Natal de 1 a 25/12, contagem regressiva de 26 a 31/12 e saudação de Ano-Novo em 1/1, pelo horário de Brasília. Oculta fora do período.
+- Animações breves, sem som ou flashes, respeitando movimento reduzido; fechar oculta até a próxima temporada neste navegador. Não aparece na impressão; contador pausa em aba oculta.
+
 # 1.98 — 06/12/2026
 
 - Detalhes de abandonos restritos ao painel administrativo: quadro removido da área pública, dados administrativos omitidos do JavaScript/JSON público e das exportações públicas.

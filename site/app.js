@@ -1,3 +1,46 @@
+// Seasonal decoration uses Brasilia dates, independently of the device timezone.
+(() => {
+  const header=document.querySelector('.topbar');
+  if(!header)return;
+  const banner=document.createElement('aside');
+  banner.className='season-banner';banner.hidden=true;banner.setAttribute('aria-label','Mensagem de festas');
+  header.after(banner);
+  const calendar=new Intl.DateTimeFormat('en-US',{timeZone:'America/Sao_Paulo',year:'numeric',month:'numeric',day:'numeric'});
+  let timer,displayed='',dismissed='';
+  function updateSeason() {
+    clearTimeout(timer);
+    if(document.hidden)return;
+    const now=new Date(),parts=Object.fromEntries(calendar.formatToParts(now).map(p=>[p.type,p.value]));
+    const year=Number(parts.year),month=Number(parts.month),day=Number(parts.day);
+    const phase=month===12?(day<=25?'christmas':'countdown'):month===1&&day===1?'newyear':'';
+    const season=String(month===1?year-1:year),key='copa-festive-dismissed';
+    try {dismissed=localStorage.getItem(key)||dismissed;}catch{}
+    const visible=phase && dismissed!==season;
+    banner.hidden=!visible;
+    if(visible) {
+      const identity=season+phase;
+      if(displayed!==identity) {
+        displayed=identity;banner.dataset.phase=phase;
+        const title=phase==='christmas'?'Boas festas!':phase==='countdown'?`Contagem regressiva para ${year+1}`:`Feliz ${year}!`;
+        const message=phase==='christmas'?'Que não faltem amizade e bons encontros nesta época de Natal.':phase==='countdown'?'Para a virada, pelo horário de Brasília.':'Um novo ano de amizade, saúde e bons jogos para todos!';
+        banner.innerHTML=`<div class="season-art" aria-hidden="true">${phase==='christmas'?'<span class="season-tree">🎄</span>':phase==='newyear'?'<span class="season-confetti">✦ · ✧ · ✦</span>':'<span>✦</span>'}</div><div class="season-copy"><strong>${title}</strong><p>${message}</p>${phase==='countdown'?'<p class="season-countdown" role="timer" aria-live="off"></p>':''}</div><button type="button" class="season-close" aria-label="Fechar mensagem de festas até a próxima temporada">×</button>`;
+        banner.querySelector('button').addEventListener('click',()=>{
+          dismissed=season;try{localStorage.setItem(key,season);}catch{}
+          banner.hidden=true;header.querySelector('a')?.focus();updateSeason();
+        });
+      }
+      if(phase==='countdown') {
+        const remaining=Math.max(0,Math.floor((new Date(`${year+1}-01-01T00:00:00-03:00`)-now)/1000));
+        const days=Math.floor(remaining/86400),hours=Math.floor(remaining%86400/3600),minutes=Math.floor(remaining%3600/60),seconds=remaining%60;
+        banner.querySelector('.season-countdown').textContent=`${days}d · ${String(hours).padStart(2,'0')}h · ${String(minutes).padStart(2,'0')}min · ${String(seconds).padStart(2,'0')}s`;
+      }
+    }
+    timer=setTimeout(updateSeason,visible&&phase==='countdown'?1000:60000);
+  }
+  document.addEventListener('visibilitychange',updateSeason);
+  updateSeason();
+})();
+
 (() => {
   'use strict';
   let data = window.COPA_DATA;
