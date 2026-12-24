@@ -107,7 +107,7 @@
   const minGames=gamesPerPlayer.length?Math.min(...gamesPerPlayer):0;
   const maxGames=gamesPerPlayer.length?Math.max(...gamesPerPlayer):0;
   const playerGameLabel=minGames===maxGames?String(minGames):`${minGames} a ${maxGames}`;
-  $('#competition-rounds').textContent=`50 rodadas · ${playerGameLabel} ${maxGames===1?'partida':'partidas'} por jogador`;
+  $('#competition-rounds').textContent=`50 rodadas · ${playerGameLabel} ${maxGames===1?'partida':'partidas'} por jogador(a)`;
   $('#import-date').textContent = data.source === 'SQLite'
     ? 'Classificação baseada nos resultados registrados'
     : 'Dados importados em ' + new Date(data.importedAt).toLocaleDateString('pt-BR');

@@ -1,3 +1,7 @@
+# 2.01 — 24/12/2026
+
+- Cabeçalho: texto inclusivo “partidas por jogador(a)”.
+
 # 2.00 — 24/12/2026
 
 - Cabeçalho esclarece as 50 rodadas da tabela original e a quantidade de partidas válidas por jogador. A quantidade acompanha os confrontos ativos e a atualização automática.
