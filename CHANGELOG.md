@@ -1,3 +1,7 @@
+# 2.02 — 24/12/2026
+
+- Padronização do termo singular “jogador(a)” nos textos de interface, Ajuda, README, avisos, súmulas, relatórios e exportações. Plural, identificadores internos e dados cadastrados preservados.
+
 # 2.01 — 24/12/2026
 
 - Cabeçalho: texto inclusivo “partidas por jogador(a)”.

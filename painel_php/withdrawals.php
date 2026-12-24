@@ -154,7 +154,7 @@ function withdrawalReport(array $operation, array $snapshot): array
         $excluded=gameExcluded($g,$snapshot['activeAfter']);
         $rows[]=[(string)$g['id'],(string)$g['round_number'],$g['turn_number']==1?'Turno':'Returno',$g['a'],$g['b'],$played?$g['score_a'].' × '.$g['score_b']:'Sem resultado',(string)($g['played_at']??'—'),$excluded?($played?'Anulado':'Cancelado'):'Volta a contar'];
     }
-    $sections[]=['title'=>'Jogos e registros originais preservados','note'=>$note.' Nenhum placar ou anexo foi apagado. Jogos contra outros participantes retirados por abandono continuam excluídos na restauração.','headers'=>['ID','Rod.','Etapa','Jogador A','Jogador B','Original','Data original','Após operação'],'widths'=>[5,5,9,22,22,12,11,14],'left'=>[3,4],'rows'=>$rows];
+    $sections[]=['title'=>'Jogos e registros originais preservados','note'=>$note.' Nenhum placar ou anexo foi apagado. Jogos contra outros participantes retirados por abandono continuam excluídos na restauração.','headers'=>['ID','Rod.','Etapa','Jogador(a) A','Jogador(a) B','Original','Data original','Após operação'],'widths'=>[5,5,9,22,22,12,11,14],'left'=>[3,4],'rows'=>$rows];
     $report['sections']=$sections;
     return $report;
 }

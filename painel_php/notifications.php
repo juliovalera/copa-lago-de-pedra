@@ -88,7 +88,7 @@ function queuePlayerNotification(string $eventId, string $action, string $source
 
 function notificationText(array $event): string
 {
-    $labels = ['jogador_a'=>'Jogador A', 'jogador_b'=>'Jogador B', 'placar_a'=>'Gols A', 'placar_b'=>'Gols B', 'data'=>'Data do jogo', 'nome'=>'Nome', 'link_id'=>'Identificador da súmula', 'gerado_por'=>'Súmula gerada por'];
+    $labels = ['jogador_a'=>'Jogador(a) A', 'jogador_b'=>'Jogador(a) B', 'placar_a'=>'Gols A', 'placar_b'=>'Gols B', 'data'=>'Data do jogo', 'nome'=>'Nome', 'link_id'=>'Identificador da súmula', 'gerado_por'=>'Súmula gerada por'];
     $text = "Copa Lago de Pedra — atualização registrada\n\nAção: {$event['action']}\nCadastro: {$event['target']}\nResponsável: {$event['actor']}\nOrigem: {$event['source']}\nData e hora: " . date('d/m/Y H:i:s', strtotime($event['occurred_at'])) . ' (' . config()['timezone'] . ")\n";
     foreach (['Antes'=>'before_json', 'Depois'=>'after_json'] as $heading=>$column) {
         $text .= "\n$heading:\n";

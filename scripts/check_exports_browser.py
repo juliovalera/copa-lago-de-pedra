@@ -117,7 +117,7 @@ try:
                     assert 'Gerado em' in page.get_text()
                     assert f'P\u00e1gina {page.number+1} de {len(pdf)}' in page.get_text()
                     assert len(page.get_images())>=2
-                    assert 'Botonista' in page.get_text() or 'Jogador A' in page.get_text()
+                    assert 'Botonista' in page.get_text() or 'Jogador(a) A' in page.get_text()
                     for block in page.get_text('dict')['blocks']:
                         if block['type']!=0:continue
                         for line in block['lines']:
@@ -132,7 +132,7 @@ try:
                     assert text.count('Sem resultado')==sum(r[-1]=='Sem resultado' for r in games)
                 if selection=='all':
                     pdf[0].get_pixmap(matrix=fitz.Matrix(1.25,1.25)).save(str(ROOT/'previews/export-pdf-first.png'))
-                    next(p for p in pdf if 'Jogador A' in p.get_text()).get_pixmap(matrix=fitz.Matrix(1.25,1.25)).save(str(ROOT/'previews/export-pdf-games.png'))
+                    next(p for p in pdf if 'Jogador(a) A' in p.get_text()).get_pixmap(matrix=fitz.Matrix(1.25,1.25)).save(str(ROOT/'previews/export-pdf-games.png'))
                 print(f'OK: {selection} PDF, {len(pdf)} pages, logos, repeated headers, page numbers, no clipped text')
         call('Emulation.setDeviceMetricsOverride',dict(width=390,height=900,deviceScaleFactor=1,mobile=False))
         (ROOT/'previews/export-dialog-mobile.png').write_bytes(base64.b64decode(call('Page.captureScreenshot')['data']))

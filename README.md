@@ -23,7 +23,7 @@ Sistema da I Copa Lago de Pedra, desenvolvido por **Júlio César Valera**. A ve
 | Recurso | Como ajuda |
 | --- | --- |
 | Classificação automática | Vitória vale 3 pontos e empate vale 1. Critérios: pontos, vitórias, saldo de gols e gols marcados. |
-| Tabela de jogos | Filtros por botonista, rodada e situação; favoritos ficam no próprio dispositivo, vinculados ao identificador do jogador para resistir a correções de nome. |
+| Tabela de jogos | Filtros por botonista, rodada e situação; favoritos ficam no próprio dispositivo, vinculados ao identificador do jogador(a) para resistir a correções de nome. |
 | Evolução | Gráfico e tabela de posições e pontos ao final de cada data com jogos. |
 | Súmula imprimível | Permite escolher a data da partida e gerar um QR para registrar o resultado nessa data. |
 | Contas e permissões | Botonistas cuidam de seus jogos; administradores têm responsabilidades distintas. |
@@ -244,7 +244,7 @@ No ambiente Windows de desenvolvimento, após `python painel_php/tests/audit_htt
 
 ### Filtro de confrontos (1.48)
 
-A consulta pública e o painel oferecem Botonista e Adversário. Dois nomes restringem a lista aos confrontos entre ambos, em qualquer ordem, junto aos filtros de rodada e situação. No painel, a busca textual continua disponível e a paginação preserva as seleções. Contas de botonista têm o próprio jogador fixado no servidor, mesmo diante de parâmetros manipulados. Nenhuma migração de banco é necessária. Testes HTTP isolados cobrem os confrontos e permissões; `scripts/check_exports_browser.py --filters-only` verifica os controles no navegador com as amostras fictícias.
+A consulta pública e o painel oferecem Botonista e Adversário. Dois nomes restringem a lista aos confrontos entre ambos, em qualquer ordem, junto aos filtros de rodada e situação. No painel, a busca textual continua disponível e a paginação preserva as seleções. Contas de botonista têm o próprio jogador(a) fixado no servidor, mesmo diante de parâmetros manipulados. Nenhuma migração de banco é necessária. Testes HTTP isolados cobrem os confrontos e permissões; `scripts/check_exports_browser.py --filters-only` verifica os controles no navegador com as amostras fictícias.
 
 ### Canal reservado de denúncias (1.49)
 
@@ -320,7 +320,7 @@ A aba pública Estatísticas reúne desempenho individual, comparação e evolu�
 
 Na aba Jogos, o botão Compartilhar no WhatsApp prepara texto com todos os resultados dos filtros atuais, antes da paginação. Há prévia, divisão em partes e cópia com alternativa manual. A abertura do WhatsApp usa somente o texto público; o usuário escolhe o destinatário e confirma. O link final remove parâmetros da URL e aponta para a aba Jogos, sem transportar filtros. Nenhuma mensagem é enviada pelo servidor.
 
-Em **Quem falta enfrentar?**, o compartilhamento usa as partidas pendentes do jogador e o turno selecionado. Todos separa os adversários por turno. A prévia permite copiar ou abrir o WhatsApp, sem envio automático.
+Em **Quem falta enfrentar?**, o compartilhamento usa as partidas pendentes do jogador(a) e o turno selecionado. Todos separa os adversários por turno. A prévia permite copiar ou abrir o WhatsApp, sem envio automático.
 
 **Organizar encontro** (aba Jogos) cruza participantes ativos e partidas pendentes por turno, sem depender dos filtros da listagem. A simulação ocorre apenas no navegador, não usa armazenamento persistente nem grava no banco e é descartada ao fechar. Permite campos opcionais de data, horário e local, contagem por participante e prévia de texto para WhatsApp em partes.
 

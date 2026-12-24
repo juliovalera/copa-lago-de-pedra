@@ -60,12 +60,12 @@ with tempfile.TemporaryDirectory(prefix='copa-audit-http-') as directory:
             try: get(guest,'admin.php'); break
             except URLError: time.sleep(.1)
         status,login_html,_=get(guest,'admin.php')
-        assert 'Voltar à área pública' in login_html and 'Versão 2.01' in login_html
+        assert 'Voltar à área pública' in login_html and 'Versão 2.02' in login_html
         assert login_html.count('id="login"')==1
         status,guide_html,_=get(guest,'guia.php')
-        assert status==200 and '<svg' in guide_html and 'Versão 2.01' in guide_html
+        assert status==200 and '<svg' in guide_html and 'Versão 2.02' in guide_html
         status,public_html,_=get(guest,'index.php')
-        assert status==200 and 'href="guia.php"' in public_html and 'Versão 2.01' in public_html
+        assert status==200 and 'href="guia.php"' in public_html and 'Versão 2.02' in public_html
         assert 'id="public-refresh"' in public_html and 'id="public-refresh"' not in login_html
         with guest.open(base+'data.php?format=json') as response:
             assert 'no-store' in response.headers['Cache-Control']
@@ -82,7 +82,7 @@ with tempfile.TemporaryDirectory(prefix='copa-audit-http-') as directory:
         login_html = credits_preview(login_html)
         (ROOT/'previews/guia.html').write_text(guide_html.replace('href="guia.css?', 'href="../painel_php/public/guia.css?'),encoding='utf-8')
         (ROOT/'previews/login.html').write_text(login_html.replace('href="admin.css?', 'href="../painel_php/public/admin.css?'),encoding='utf-8')
-        print('OK: retorno publico, guia sem login e versao 2.01 consistente')
+        print('OK: retorno publico, guia sem login e versao 2.02 consistente')
         status,html,url=get(guest,'auditoria.php')
         assert url.endswith('admin.php') and 'Histórico de ações' not in html
         athlete=client();get(athlete,'admin.php',{'login':'Atleta','password':'test-only'})
@@ -122,7 +122,7 @@ with tempfile.TemporaryDirectory(prefix='copa-audit-http-') as directory:
         assert all(a in actions for a in ['Resultado salvo','Usuário cadastrado','Convite emitido','Convite enviado','Acesso alterado'])
         status,html,_=get(admin,'auditoria.php?actor=Administrador%20principal')
         assert status==200 and 'Resultado salvo' in html and '<script>alert(1)</script>' not in html and '&lt;script&gt;' in html
-        assert 'Não se aplica' in html and 'Gols do jogador A' in html
+        assert 'Não se aplica' in html and 'Gols do jogador(a) A' in html
         print('OK: resultados, usuários e convites auditados; saída HTML escapada')
         status,filtered,_=get(admin,'auditoria.php?'+urlencode({'action':'Resultado salvo','actor':'Administrador principal'}))
         assert filtered.count('<article class="admin-card">')==1

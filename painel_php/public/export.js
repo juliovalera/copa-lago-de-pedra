@@ -46,7 +46,7 @@
     for(const turn of [1,2]) {
       const games=report.games.filter(g=>Number(g.turn)===turn);if(!games.length)continue;
       content.push({text:turn===1?'Confrontos - 1º turno':'Confrontos - 2º turno (returno)',fontSize:18,bold:true,margin:[0,8,0,12],pageBreak:'before'});
-      content.push(table(['Rodada','Jogador A','Jogador B'],games.map(g=>[g.round,g.a,g.b]),[55,'*','*']));
+      content.push(table(['Rodada','Jogador(a) A','Jogador(a) B'],games.map(g=>[g.round,g.a,g.b]),[55,'*','*']));
     }
     return pdfMake.createPdf({info:{title:'Copa Lago de Pedra - Encontro',creator:'Copa Lago de Pedra'},images:{copa:logos[0],liga:logos[1]},pageSize:'A4',pageMargins:[36,112,36,54],defaultStyle:{font:'Roboto',fontSize:14,color:green,lineHeight:1.15},
       header:()=>({margin:[36,18,36,0],columns:[{image:'copa',fit:[65,70],width:75},{width:'*',stack:[{text:'I COPA LAGO DE PEDRA',alignment:'center',bold:true,fontSize:16,margin:[0,10,0,6]},{text:'Futebol de Botão | Planejamento de encontro',alignment:'center',fontSize:11}]},{image:'liga',fit:[60,70],width:60}]}),
@@ -98,12 +98,12 @@
       // Give long locations three lines without touching the handwritten fields.
       rules[2]=line(8,114,width-8,114);
       text('Mesa:',8,118,9);text('Horário:',136,118,9);text('Árbitro:',8,138,9);
-      text('JOGADOR A',8,153,8,{bold:true});text('JOGADOR B',142,153,8,{bold:true});
+      text('JOGADOR(A) A',8,153,8,{bold:true});text('JOGADOR(A) B',142,153,8,{bold:true});
       text(game.a,8,166,fitText(game.a,124,34,12),{width:124,bold:true,color:'#111111',lineHeight:1.05});text(game.b,142,166,fitText(game.b,width-150,34,12),{width:width-150,bold:true,color:'#111111',lineHeight:1.05});
       text('REGISTRO',12,203,8,{bold:true});text('GOLS A',132,203,8,{bold:true});text('GOLS B',206,203,8,{bold:true});
       text('1º tempo',12,220,9);text('2º tempo',12,241,9);text('PLACAR FINAL',12,262,9,{bold:true});
       text('OBSERVAÇÕES:',8,283,8,{bold:true});
-      text('Assinatura - jogador A',8,355,8,{width:124,alignment:'center'});text('Assinatura - jogador B',142,355,8,{width:width-150,alignment:'center'});
+      text('Assinatura - jogador(a) A',8,355,8,{width:124,alignment:'center'});text('Assinatura - jogador(a) B',142,355,8,{width:width-150,alignment:'center'});
       text('Assinatura - árbitro',60,385,7.5,{width:width-120,alignment:'center'});
       return nodes;
     }

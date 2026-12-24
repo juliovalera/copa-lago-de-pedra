@@ -17,7 +17,7 @@ function competitionReport(array $data, DateTimeImmutable $generated, string $co
             $date=$g['playedAt'] && validGameDate($g['playedAt']) ? (new DateTimeImmutable($g['playedAt']))->format('d/m/Y') : '';
             $rows[]=[(string)$g['round'],(string)$g['game'],$g['turn']===1?'Turno':'Returno',$g['a'],$played?(string)$g['scoreA']:'',$played?(string)$g['scoreB']:'',$g['b'],$date,$played?'Com resultado':'Sem resultado'];
         }
-        $sections[]=['title'=>'Jogos e resultados','note'=>'Gols em branco: sem resultado registrado. Data em branco: não informada. 0 × 0 é um empate registrado.','headers'=>['Rod.','Jogo','Etapa','Jogador A','Gols A','Gols B','Jogador B','Data','Situação'],'widths'=>[5,5,8,23,5,5,23,11,15],'left'=>[3,6],'rows'=>$rows];
+        $sections[]=['title'=>'Jogos e resultados','note'=>'Gols em branco: sem resultado registrado. Data em branco: não informada. 0 × 0 é um empate registrado.','headers'=>['Rod.','Jogo','Etapa','Jogador(a) A','Gols A','Gols B','Jogador(a) B','Data','Situação'],'widths'=>[5,5,8,23,5,5,23,11,15],'left'=>[3,6],'rows'=>$rows];
     }
     if (!empty($data['withdrawnPlayers'])) {
         $names=implode(', ',array_column($data['withdrawnPlayers'],'name'));

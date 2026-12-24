@@ -3,7 +3,7 @@
   document.querySelector('[data-print]')?.addEventListener('click', () => window.print());
   document.querySelectorAll('[data-copy]').forEach(button => button.addEventListener('click', async () => {
     const input = document.getElementById(button.dataset.copy);
-    try { await navigator.clipboard.writeText(input.value); document.getElementById('copy-status').textContent = 'Link copiado. Envie em conversa privada ao jogador indicado.'; }
+    try { await navigator.clipboard.writeText(input.value); document.getElementById('copy-status').textContent = 'Link copiado. Envie em conversa privada ao jogador(a) indicado.'; }
     catch { input.focus(); input.select(); document.getElementById('copy-status').textContent = 'Selecione e copie o link no campo acima.'; }
   }));
   const form = document.getElementById('confirmation-sign');
