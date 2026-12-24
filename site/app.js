@@ -103,6 +103,11 @@
   const bestScorers = scorers.filter(p => p.goalsFor === (scorers[0]?.goalsFor || 0));
   $('#competition-players').textContent = players.length;
   $('#competition-games').textContent = data.games.length;
+  const gamesPerPlayer=players.map(p=>data.games.filter(g=>g.a===p.name || g.b===p.name).length);
+  const minGames=gamesPerPlayer.length?Math.min(...gamesPerPlayer):0;
+  const maxGames=gamesPerPlayer.length?Math.max(...gamesPerPlayer):0;
+  const playerGameLabel=minGames===maxGames?String(minGames):`${minGames} a ${maxGames}`;
+  $('#competition-rounds').textContent=`50 rodadas · ${playerGameLabel} ${maxGames===1?'partida':'partidas'} por jogador`;
   $('#import-date').textContent = data.source === 'SQLite'
     ? 'Classificação baseada nos resultados registrados'
     : 'Dados importados em ' + new Date(data.importedAt).toLocaleDateString('pt-BR');

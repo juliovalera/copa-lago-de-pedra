@@ -1,3 +1,7 @@
+# 2.00 — 24/12/2026
+
+- Cabeçalho esclarece as 50 rodadas da tabela original e a quantidade de partidas válidas por jogador. A quantidade acompanha os confrontos ativos e a atualização automática.
+
 # 1.99 — 06/12/2026
 
 - Faixa de festas pública: Natal de 1 a 25/12, contagem regressiva de 26 a 31/12 e saudação de Ano-Novo em 1/1, pelo horário de Brasília. Oculta fora do período.
