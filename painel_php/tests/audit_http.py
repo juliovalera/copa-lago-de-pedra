@@ -27,7 +27,7 @@ with tempfile.TemporaryDirectory(prefix='copa-audit-http-') as directory:
     shutil.copytree(ROOT/'site', root/'site')
     app = root/'painel_php'
     (app/'public').mkdir(parents=True)
-    for name in ('withdrawals.php','attachments.php','confirmations.php','commitments.php','complaints.php', 'documents.php', 'export_ui.php', 'spreadsheet.php', 'digital_sheet.php', 'db.php', 'audit.php', 'version.php', 'notifications.php', 'login_security.php'):
+    for name in ('notices.php','withdrawals.php','attachments.php','confirmations.php','commitments.php','complaints.php', 'documents.php', 'export_ui.php', 'spreadsheet.php', 'digital_sheet.php', 'db.php', 'audit.php', 'version.php', 'notifications.php', 'login_security.php'):
         shutil.copyfile(ROOT/'painel_php'/name, app/name)
     for path in (ROOT/'painel_php/public').glob('*'):
         if path.is_file(): shutil.copyfile(path, app/'public'/path.name)
@@ -60,12 +60,12 @@ with tempfile.TemporaryDirectory(prefix='copa-audit-http-') as directory:
             try: get(guest,'admin.php'); break
             except URLError: time.sleep(.1)
         status,login_html,_=get(guest,'admin.php')
-        assert 'Voltar à área pública' in login_html and 'Versão 2.02' in login_html
+        assert 'Voltar à área pública' in login_html and 'Versão 2.03' in login_html
         assert login_html.count('id="login"')==1
         status,guide_html,_=get(guest,'guia.php')
-        assert status==200 and '<svg' in guide_html and 'Versão 2.02' in guide_html
+        assert status==200 and '<svg' in guide_html and 'Versão 2.03' in guide_html
         status,public_html,_=get(guest,'index.php')
-        assert status==200 and 'href="guia.php"' in public_html and 'Versão 2.02' in public_html
+        assert status==200 and 'href="guia.php"' in public_html and 'Versão 2.03' in public_html
         assert 'id="public-refresh"' in public_html and 'id="public-refresh"' not in login_html
         with guest.open(base+'data.php?format=json') as response:
             assert 'no-store' in response.headers['Cache-Control']
@@ -82,7 +82,7 @@ with tempfile.TemporaryDirectory(prefix='copa-audit-http-') as directory:
         login_html = credits_preview(login_html)
         (ROOT/'previews/guia.html').write_text(guide_html.replace('href="guia.css?', 'href="../painel_php/public/guia.css?'),encoding='utf-8')
         (ROOT/'previews/login.html').write_text(login_html.replace('href="admin.css?', 'href="../painel_php/public/admin.css?'),encoding='utf-8')
-        print('OK: retorno publico, guia sem login e versao 2.02 consistente')
+        print('OK: retorno publico, guia sem login e versao 2.03 consistente')
         status,html,url=get(guest,'auditoria.php')
         assert url.endswith('admin.php') and 'Histórico de ações' not in html
         athlete=client();get(athlete,'admin.php',{'login':'Atleta','password':'test-only'})
@@ -91,6 +91,30 @@ with tempfile.TemporaryDirectory(prefix='copa-audit-http-') as directory:
         normal_admin=client();get(normal_admin,'admin.php',{'login':'Gestor','password':'test-only'})
         assert get(normal_admin,'usuarios.php')[0]==403
         admin=client();status,html,_=get(admin,'admin.php',{'login':'','password':'test-only'})
+        assert get(athlete,'avisos.php')[0]==403 and get(client(),'avisos.php')[2].endswith('admin.php')
+        assert get(normal_admin,'avisos.php')[0]==200
+        form=get(admin,'avisos.php')[1]
+        notice={'csrf':csrf(form),'title':'Encontro','body':'⚽ **Atenção** [Local](https://example.org)','until':'2099-12-31T12:00'}
+        def notices(): return json.loads(get(client(),'data.php?format=json')[1])['data']['notices']
+        assert get(admin,'avisos.php',dict(notice,csrf='bad'))[0]==400
+        for invalid in [dict(until='2099-02-30T10:00'),dict(until='2000-01-01T10:00'),dict(body='[x](javascript:alert)')]:
+            get(admin,'avisos.php',dict(notice,**invalid))
+        assert not notices()
+        for title in ['Um','Dois']:
+            assert 'Aviso publicado' in get(admin,'avisos.php',dict(notice,title=title))[1]
+        assert 'dois avisos ativos' in get(admin,'avisos.php',notice)[1]
+        assert [n['title'] for n in notices()]==['Dois','Um']
+        first,second=notices()
+        get(admin,'avisos.php',dict(notice,id=first['id'],revision=1))
+        assert notices()[0]['revision']==2 and notices()[0]['body']==notice['body']
+        get(admin,'avisos.php',dict(notice,id=first['id'],revision=2,end=1))
+        assert notices()==[second]
+        with sqlite3.connect(app/'test.sqlite') as isolated:
+            isolated.execute('UPDATE notices SET expires=1')
+            assert isolated.execute("SELECT count(*) FROM audit_log WHERE action LIKE 'Aviso %'").fetchone()[0]==4
+        isolated.close()
+        assert not notices()
+        print('OK: notices, permissions, CSRF, links, limit, edits, audit and expiration')
         filters={'turn':1,'player':1,'opponent':2,'round':1,'status':'pending','attachment':'without','q':'','page':1,'date':'2026-09-20'}
         status,html,saved_url=get(admin,'admin.php?'+urlencode(filters),{'csrf':csrf(html),'reason':'Correcao conferida no teste','result_token':result_token(html),'game_id':1,'score_a':2,'score_b':1,'played_at':'2026-09-20'})
         assert all(f'{key}={value}' in saved_url for key,value in filters.items() if value!='')

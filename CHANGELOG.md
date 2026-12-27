@@ -1,3 +1,7 @@
+# 2.03 — 27/12/2026
+
+- Painel de avisos com prévia, negrito, links HTTPS, emojis, prazo de Brasília, histórico e auditoria. A página pública exibe até dois avisos simultâneos com fechamento individual.
+
 # 2.02 — 24/12/2026
 
 - Padronização do termo singular “jogador(a)” nos textos de interface, Ajuda, README, avisos, súmulas, relatórios e exportações. Plural, identificadores internos e dados cadastrados preservados.

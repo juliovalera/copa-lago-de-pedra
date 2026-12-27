@@ -688,6 +688,7 @@
       const x = scrollX, y = scrollY;
       const oldPlayers = players;
       data = next; players = next.players; window.COPA_DATA = next;
+      window.dispatchEvent(new Event('copa-data'));
       const names = [...players].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
       const options = names.map(p=>`<option value="${escape(p.name)}">${escape(p.name)}</option>`).join('');
       for (const id of ['#game-player','#game-opponent']) {

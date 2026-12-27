@@ -343,3 +343,7 @@ Desde a versão 1.91, administradores podem prorrogar coletas ativas (inclusive 
 A versão 1.92 acrescenta cartões e percentual de respostas (Sim + Não / total), com relatório administrativo em `public/relatorio-compromisso.php`. A impressão HTML em A4 inclui logos, cabeçalho repetido e numeração por CSS de páginas, listas por situação e prazo efetivo. O PDF é salvo pela impressão do navegador. Compartilhamento manual no WhatsApp usa somente um resumo agregado, sem tokens ou nomes. O relatório é uma consulta, não altera a coleta e não dispara notificações. Registros históricos usam o nome preservado quando o nome completo não estava disponível.
 
 Desde a versão 1.93, Organizar encontro gera um PDF local de súmulas compactas (quatro por A4, grade 2 × 2), para todos os confrontos pendentes da seleção. Data e local são exigidos apenas nessa ação. Mesa, horário, árbitro, placares e assinaturas ficam vazios; não há QR, gravação de resultados, geração de tokens ou e-mails. O PDF usa os logos e fontes locais, preserva nomes completos na ficha e deixa vazios os quadrantes restantes da última página. Alterações/fechamento invalidam URLs e gerações pendentes, como no relatório do encontro.
+
+## Avisos na página pública
+
+No **Painel → Avisos**, administradores podem publicar até dois avisos simultâneos com negrito, links HTTPS e emojis. O prazo segue o horário de Brasília. A tabela SQLite é criada automaticamente e o vencimento dispensa tarefas agendadas.

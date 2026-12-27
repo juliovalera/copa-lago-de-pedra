@@ -44,4 +44,5 @@ $sumulaModal = <<<'HTML'
 HTML;
 $html = str_replace('</body>', '<script>window.COPA_SUMULA_LOGIN = { endpoint: "sumula-login.php" };</script>' . $sumulaModal . copaCredits() . '</body>', $html);
 header('Content-Type: text/html; charset=utf-8');
+$html = str_replace('</head>', '<link rel="stylesheet" href="notices.css?v='.COPA_VERSION_NUMBER.'"><script defer src="notices.js?v='.COPA_VERSION_NUMBER.'"></script></head>', $html);
 echo $html;
