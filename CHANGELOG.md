@@ -1,3 +1,7 @@
+# 2.04 — 27/12/2026
+
+- Placar lado a lado no painel com destaque para o vencedor ou empate, inversão dos gols e conferência antes de salvar, corrigir ou remover um resultado.
+
 # 2.03 — 27/12/2026
 
 - Painel de avisos com prévia, negrito, links HTTPS, emojis, prazo de Brasília, histórico e auditoria. A página pública exibe até dois avisos simultâneos com fechamento individual.

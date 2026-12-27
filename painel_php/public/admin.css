@@ -39,3 +39,25 @@
 @media(max-width:520px){.match-filters{grid-template-columns:1fr}}
 
 .game-form .result-reason{grid-column:1/-1}.result-reason textarea{width:100%;min-height:80px;padding:10px;font:inherit;resize:vertical;border:1px solid #839f8e;border-radius:7px}.result-reason small{font-weight:400}
+
+/* Conferência dos resultados no painel */
+.admin-card .game-form { grid-template-columns:minmax(0,1fr); gap:14px; margin-top:16px }
+.score-pair { display:grid; grid-template-columns:minmax(0,1fr) 1.5rem minmax(0,1fr); align-items:end; gap:4px; text-align:center }
+.game-form .score-pair label, #score-review .score-pair > div { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; font-size:1.05rem; line-height:1.3; font-weight:750; overflow-wrap:anywhere }
+.game-form .score-pair input, #score-review .score-pair strong { width:100%; min-width:0; height:60px; padding:0 4px; text-align:center; font-size:1.8rem; font-weight:800; line-height:60px; border-radius:12px; background:#f6f8f4; color:#123e32; appearance:textfield; -moz-appearance:textfield }
+.score-pair input::-webkit-inner-spin-button, .score-pair input::-webkit-outer-spin-button { -webkit-appearance:none; margin:0 }
+.score-pair .score-cross { font-size:1.5rem; line-height:60px; font-weight:800 }
+.game-form .winning input { background:#e4f1d9; border:2px solid #347051 }
+.score-tools { text-align:center }
+.score-summary:not(:empty), #review-outcome { padding:12px; border-radius:10px; background:#eaf3e1; color:#143e30; font-size:1.05rem; font-weight:750; overflow-wrap:anywhere; margin-bottom:10px }
+.score-tools button:disabled { opacity:.55; cursor:default }
+.game-form input[type=date] { min-width:0; font-size:1rem }
+.game-form .save, .review-actions { display:flex; gap:10px; flex-wrap:wrap }
+.game-form .save .button-primary { flex:1 1 auto }
+#score-review { width:min(94vw,480px); max-width:94vw; margin:auto; padding:clamp(14px,4vw,26px); border:0; border-radius:20px; text-align:center; color:var(--ink); overflow-wrap:anywhere }
+#score-review::backdrop { background:rgba(7,35,28,.65) }
+#score-review h2 { margin:0; font-size:1.45rem }
+#review-game { color:var(--muted); margin:6px 0 20px }
+#review-date { font-weight:700 }
+.review-actions button { flex:1 1 auto; min-height:48px; white-space:normal }
+@media(max-width:440px) { .review-actions button { width:100% } }
